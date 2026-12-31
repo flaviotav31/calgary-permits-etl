@@ -1,0 +1,212 @@
+namespace calgary_dashboard_server
+
+pub const DEFAULT_PORT: u16 = 8787u16
+pub const DEFAULT_WEB_DIR: str = "../web"
+pub const DEFAULT_REPORT_PATH: str = "../../out/calgary_live_report.json"
+pub const MAX_SERVED_BYTES: u64 = 16_777_216u64
+
+priv const CSP_HEADER: str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+
+priv const ROUTE_ROOT: u32 = 1u32
+priv const ROUTE_INDEX: u32 = 2u32
+priv const ROUTE_WASM: u32 = 3u32
+priv const ROUTE_ABI_JS: u32 = 4u32
+priv const ROUTE_EDITOR_JS: u32 = 5u32
+priv const ROUTE_HOST_JS: u32 = 6u32
+priv const ROUTE_RENDER_JS: u32 = 7u32
+priv const ROUTE_TRAP_JS: u32 = 8u32
+priv const ROUTE_WINDOW_JS: u32 = 9u32
+priv const ROUTE_UI_WGSL: u32 = 10u32
+priv const ROUTE_REPORT_JSON: u32 = 11u32
+
+@derive(cli.Command)
+@cli.Command(
+    name: "calgary-dashboard-server",
+    about: "Serve the pure-Blood Calgary Permits Wasm dashboard on 127.0.0.1 only",
+    version: "0.1.0",
+)
+pub struct ServerArgs {
+    @cli.Command(short: "p", help: "Loopback TCP port on 127.0.0.1 (1..=65535)")
+    pub port: u16 = DEFAULT_PORT,
+    @cli.Command(help: "Directory holding index.html, dashboard.wasm, official JS files, and ui.wgsl", value_name: "DIR")
+    pub web_dir: str = DEFAULT_WEB_DIR,
+    @cli.Command(help: "Path to the Marco 1 JSON report served at GET /api/report.json", value_name: "PATH")
+    pub report: str = DEFAULT_REPORT_PATH,
+}
+
+priv fn has_control_byte(s: str) -> bool {
+    let bytes: [u8] = s
+    for b in bytes {
+        if b < 32u8 || b == 127u8 {
+            return true
+        }
+    }
+    false
+}
+
+priv fn is_allowed_loopback_host(host: Option<str>, port: u16) -> bool {
+    let .Some(raw) = host else { return false }
+    if std.text.eq_ignore_ascii_case(raw, "127.0.0.1:$port")
+        || std.text.eq_ignore_ascii_case(raw, "localhost:$port")
+        || std.text.eq_ignore_ascii_case(raw, "[::1]:$port")
+    {
+        return true
+    }
+    if port == 80u16 {
+        return std.text.eq_ignore_ascii_case(raw, "127.0.0.1")
+            || std.text.eq_ignore_ascii_case(raw, "localhost")
+            || std.text.eq_ignore_ascii_case(raw, "[::1]")
+    }
+    false
+}
+
+priv fn with_security_headers(move resp: http.Response, is_api: bool) -> http.Response {
+    let out = resp
+        .with_header("X-Content-Type-Options", "nosniff")
+        .with_header("X-Frame-Options", "DENY")
+        .with_header("Referrer-Policy", "no-referrer")
+        .with_header("Content-Security-Policy", CSP_HEADER)
+    if is_api {
+        out
+            .with_header("Cache-Control", "no-store")
+            .with_header("Cross-Origin-Resource-Policy", "same-origin")
+    } else {
+        out
+    }
+}
+
+priv fn report_not_found_response() -> http.Response {
+    let body = "{\"error\":\"report_not_found\",\"message\":\"Relatório ainda não encontrado no disco. Execute a CLI ou carregue um JSON local.\"}\n"
+    with_security_headers(
+        http.Response.text(404u16, move body)
+            .with_content_type("application/json; charset=utf-8"),
+        true,
+    )
+}
+
+priv fn resolve_route_asset(route_id: u32, web_dir: str, report_path: str) -> Option<(str, str, bool)> {
+    match route_id {
+        ROUTE_ROOT | ROUTE_INDEX => .Some(("$web_dir/index.html", "text/html; charset=utf-8", false)),
+        ROUTE_WASM => .Some(("$web_dir/dashboard.wasm", "application/wasm", false)),
+        ROUTE_ABI_JS => .Some(("$web_dir/abi.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_EDITOR_JS => .Some(("$web_dir/editor.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_HOST_JS => .Some(("$web_dir/host.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_RENDER_JS => .Some(("$web_dir/render.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_TRAP_JS => .Some(("$web_dir/trap.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_WINDOW_JS => .Some(("$web_dir/window.js", "application/javascript; charset=utf-8", false)),
+        ROUTE_UI_WGSL => .Some(("$web_dir/ui.wgsl", "text/plain; charset=utf-8", false)),
+        ROUTE_REPORT_JSON => .Some((report_path.clone(), "application/json; charset=utf-8", true)),
+        _ => .None,
+    }
+}
+
+/// Allowlisted HTTP/1.1 app serving only static dashboard assets and `GET /api/report.json`.
+pub layer DashboardServerApp(web_dir: str, report_path: str, port: u16): http.App needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(http.Method.Get, "/", ROUTE_ROOT)?
+        b.add(http.Method.Get, "/index.html", ROUTE_INDEX)?
+        b.add(http.Method.Get, "/dashboard.wasm", ROUTE_WASM)?
+        b.add(http.Method.Get, "/abi.js", ROUTE_ABI_JS)?
+        b.add(http.Method.Get, "/editor.js", ROUTE_EDITOR_JS)?
+        b.add(http.Method.Get, "/host.js", ROUTE_HOST_JS)?
+        b.add(http.Method.Get, "/render.js", ROUTE_RENDER_JS)?
+        b.add(http.Method.Get, "/trap.js", ROUTE_TRAP_JS)?
+        b.add(http.Method.Get, "/window.js", ROUTE_WINDOW_JS)?
+        b.add(http.Method.Get, "/ui.wgsl", ROUTE_UI_WGSL)?
+        b.add(http.Method.Get, "/api/report.json", ROUTE_REPORT_JSON)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if !is_allowed_loopback_host(req.header("host"), port) {
+            return with_security_headers(http.Response.status(403u16), false)
+        }
+        if !(req.method() is .Get) {
+            return with_security_headers(http.Response.wrong_method("GET"), false)
+        }
+        if http.unmatched_response(req) is .Some(unmatched) {
+            return with_security_headers(move unmatched, false)
+        }
+        let .Some((path, content_type, is_api)) = resolve_route_asset(req.route_id(), web_dir, report_path) else {
+            return with_security_headers(http.Response.status(404u16), false)
+        }
+        let st = std.sys.Fs.stat(path) catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .NotFound {
+                    if is_api {
+                        return report_not_found_response()
+                    }
+                    return with_security_headers(http.Response.status(404u16), false)
+                }
+                return with_security_headers(http.Response.status(500u16), is_api)
+            },
+        }
+        if !(st.kind is std.sys.FileKind.File) {
+            return with_security_headers(http.Response.status(403u16), is_api)
+        }
+        if st.len > MAX_SERVED_BYTES {
+            return with_security_headers(http.Response.status(413u16), is_api)
+        }
+        let data = std.sys.Fs.read(path) catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .NotFound {
+                    if is_api {
+                        return report_not_found_response()
+                    }
+                    return with_security_headers(http.Response.status(404u16), false)
+                }
+                return with_security_headers(http.Response.status(500u16), is_api)
+            },
+        }
+        if data.len() > MAX_SERVED_BYTES {
+            return with_security_headers(http.Response.status(413u16), is_api)
+        }
+        with_security_headers(
+            http.Response.bytes(200u16, move data)
+                .with_content_type(content_type),
+            is_api,
+        )
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = cli.parse<ServerArgs>(std.os.args()) catch {
+            u => return cli.report(move u),
+        }
+        if args.port == 0u16 {
+            std.sys.Stdio.eprintln("invalid --port 0: expected integer in 1..=65535")
+            return 2u8
+        }
+        let web_dir = args.web_dir.trim()
+        let report_path = args.report.trim()
+        if web_dir.is_empty() || has_control_byte(args.web_dir) {
+            std.sys.Stdio.eprintln("invalid --web-dir: must not be empty or contain control characters")
+            return 2u8
+        }
+        if report_path.is_empty() || has_control_byte(args.report) {
+            std.sys.Stdio.eprintln("invalid --report: must not be empty or contain control characters")
+            return 2u8
+        }
+        let clean_web = web_dir.clone()
+        let clean_report = report_path.clone()
+        provide { DashboardServerApp(clean_web, clean_report, args.port) } {
+            std.sys.Stdio.eprintln("Calgary Permits Dashboard: http://127.0.0.1:${args.port}")
+            http.serve(args.port) catch {
+                std.sys.IoError { kind, path } => {
+                    std.sys.Stdio.eprintln("server i/o error: ${kind.message()} ($path)")
+                    return 1u8
+                },
+                http.RouteConflict.Duplicate { .. }
+                | http.RouteConflict.AmbiguousParam { .. }
+                | http.RouteConflict.AmbiguousAffix { .. }
+                | http.RouteConflict.DuplicateRouteId { .. }
+                | http.RouteConflict.InvalidPattern { .. }
+                | http.RouteConflict.BacktrackLimitExceeded { .. } => {
+                    std.sys.Stdio.eprintln("server route configuration conflict")
+                    return 1u8
+                },
+            }
+        }
+        0u8
+    }
+}

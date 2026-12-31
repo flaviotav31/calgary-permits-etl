@@ -1,0 +1,152 @@
+namespace calgary_permits_etl
+
+pub const DEFAULT_BASE_URL: str = "https://data.calgary.ca/resource/c2es-76ed.json"
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Transport {
+    Curl,
+    Http,
+}
+
+@derive(cli.Command)
+@cli.Command(
+    name: "calgary-permits-etl",
+    about: "Ingest, validate, aggregate, and export City of Calgary building permits",
+    version: "0.1.0",
+)
+pub struct CliArgs {
+    @cli.Command(help: "Filter permits applied on or after YYYY-MM-DD", value_name: "YYYY-MM-DD")
+    pub since: Option<str> = .None,
+    @cli.Command(help: "Records per page (1..=50000)")
+    pub limit: u64 = 1000,
+    @cli.Command(help: "Maximum pages to fetch (1..=100)")
+    pub pages: u64 = 1,
+    @cli.Command(short: "o", help: "Write atomic JSON report to PATH", value_name: "PATH")
+    pub out: Option<str> = .None,
+    @cli.Command(help: "Override API base URL (https:// or loopback http://)", value_name: "URL")
+    pub base_url: Option<str> = .None,
+    @cli.Command(help: "Transport backend (curl or http)")
+    pub transport: Transport = Transport.Curl,
+}
+
+@derive(Eq, Show)
+pub enum ConfigError {
+    InvalidSince { raw: str },
+    InvalidLimit { value: u64 },
+    InvalidPages { value: u64 },
+    EmptyOutPath,
+    InvalidOutPath,
+    InvalidBaseUrl { raw: str },
+}
+
+pub fn ConfigError.describe(e: ConfigError) -> str {
+    match e {
+        .InvalidSince { raw } => "invalid --since date '$raw': expected strict YYYY-MM-DD",
+        .InvalidLimit { value } => "invalid --limit $value: expected integer in 1..=50000",
+        .InvalidPages { value } => "invalid --pages $value: expected integer in 1..=100",
+        .EmptyOutPath => "invalid --out path: must not be empty",
+        .InvalidOutPath => "invalid --out path: must not contain control characters",
+        .InvalidBaseUrl { raw } => "invalid --base-url '$raw': expected https:// (public host) or loopback http:// URL without userinfo or fragment",
+    }
+}
+
+pub struct RunConfig {
+    pub since: Option<std.time.Date>,
+    pub limit: PageLimit,
+    pub pages: PageCount,
+    pub out: Option<str>,
+    pub base_url: str,
+    pub transport: Transport,
+}
+
+priv fn has_control_byte(s: str) -> bool {
+    let bytes: [u8] = s
+    for b in bytes {
+        if b < 32u8 || b == 127u8 {
+            return true
+        }
+    }
+    false
+}
+
+priv fn has_ws_or_control(s: str) -> bool {
+    let bytes: [u8] = s
+    for b in bytes {
+        if b <= 32u8 || b == 127u8 {
+            return true
+        }
+    }
+    false
+}
+
+priv fn strip_ipv6_brackets(host: str) -> str {
+    if host.len() >= 2 && host.starts_with("[") && host.ends_with("]") {
+        host[1..(host.len() - 1)].clone()
+    } else {
+        host.clone()
+    }
+}
+
+priv fn validate_base_url(raw: str) -> str fails { ConfigError } {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() || has_ws_or_control(trimmed) {
+        fail .InvalidBaseUrl { raw: raw.clone() }
+    }
+    let parsed = std.url.parse(trimmed) catch {
+        std.Malformed { .. } => fail .InvalidBaseUrl { raw: raw.clone() },
+    }
+    if !parsed.userinfo.is_empty() || parsed.fragment is .Some(_) || parsed.host.is_empty() {
+        fail .InvalidBaseUrl { raw: raw.clone() }
+    }
+    let bare = strip_ipv6_brackets(parsed.host)
+    if parsed.scheme == "https" {
+        if http.is_private(bare) {
+            fail .InvalidBaseUrl { raw: raw.clone() }
+        }
+        return parsed.text
+    }
+    if parsed.scheme == "http" {
+        if bare == "127.0.0.1" || bare == "localhost" || bare == "::1" {
+            return parsed.text
+        }
+    }
+    fail .InvalidBaseUrl { raw: raw.clone() }
+}
+
+/// Validates parsed CLI flags into refined domain types and safe URL/date values.
+pub fn validate_cli(args: CliArgs) -> RunConfig fails { ConfigError } {
+    let .Some(limit) = PageLimit.check(args.limit) else {
+        fail .InvalidLimit { value: args.limit }
+    }
+    let .Some(pages) = PageCount.check(args.pages) else {
+        fail .InvalidPages { value: args.pages }
+    }
+    let since: Option<std.time.Date> = match args.since {
+        .None => .None,
+        .Some(raw) => {
+            let d = parse_iso_date(raw) catch {
+                DomainError.InvalidDate => fail .InvalidSince { raw: raw.clone() },
+                _ => fail .InvalidSince { raw: raw.clone() },
+            }
+            .Some(d)
+        },
+    }
+    let out: Option<str> = match args.out {
+        .None => .None,
+        .Some(raw) => {
+            if has_control_byte(raw) {
+                fail .InvalidOutPath
+            }
+            let trimmed = raw.trim()
+            if trimmed.is_empty() {
+                fail .EmptyOutPath
+            }
+            .Some(trimmed.clone())
+        },
+    }
+    let base_url: str = match args.base_url {
+        .None => DEFAULT_BASE_URL,
+        .Some(raw) => validate_base_url(raw)?,
+    }
+    RunConfig { since, limit, pages, out, base_url, transport: args.transport }
+}

@@ -1,0 +1,291 @@
+namespace calgary_permits_etl
+
+pub const REPORT_SCHEMA_VERSION: u64 = 1
+pub const TABLE_TOP_LIMIT: u64 = 15
+
+@derive(Eq, Show, std.Json)
+pub struct ReportMeta {
+    pub schema_version: u64,
+    pub generated_at: str,
+    pub base_url: str,
+    pub transport: str,
+    pub since: Option<str>,
+    pub limit: u64,
+    pub pages_requested: u64,
+    pub pages_fetched: u64,
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub struct PipelineCounts {
+    pub raw_fetched: u64,
+    pub deduplicated: u64,
+    pub duplicates_removed: u64,
+    pub valid: u64,
+    pub quarantined: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineReasonCount {
+    pub reason: str,
+    pub count: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineEntry {
+    pub permit_num: str,
+    pub reason: str,
+    pub detail: str,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineSummary {
+    pub total: u64,
+    pub by_reason: Vec<QuarantineReasonCount>,
+    pub records: Vec<QuarantineEntry>,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct PipelineReport {
+    pub meta: ReportMeta,
+    pub counts: PipelineCounts,
+    pub gold: GoldSummary,
+    pub quarantine: QuarantineSummary,
+}
+
+pub fn quarantine_reason_label(r: QuarantineReason) -> str {
+    match r {
+        .MissingPermitNum => "missing_permit_num",
+        .MissingStatus => "missing_status",
+        .MissingAppliedDate => "missing_applied_date",
+        .InvalidDateFormat => "invalid_date_format",
+        .IssuedBeforeApplied => "issued_before_applied",
+        .CompletedBeforeIssued => "completed_before_issued",
+        .CompletedBeforeApplied => "completed_before_applied",
+        .InvalidCost => "invalid_cost",
+        .NegativeCost => "negative_cost",
+        .InvalidCoordinate => "invalid_coordinate",
+        .CoordinateOutOfCalgary => "coordinate_out_of_calgary",
+        .MissingCommunity => "missing_community",
+        .MissingPermitClass => "missing_permit_class",
+    }
+}
+
+pub fn transport_label(t: Transport) -> str {
+    match t {
+        .Curl => "curl",
+        .Http => "http",
+    }
+}
+
+/// Assembles the single versioned report JSON contract shared by Marco 1 and Marco 2.
+pub fn build_report(
+    cfg: RunConfig,
+    pages_fetched: u64,
+    silver: SilverResult,
+    move gold: GoldSummary,
+) -> PipelineReport needs { std.sys.Clock } {
+    let since_opt: Option<str> = match cfg.since {
+        .Some(d) => .Some(std.time.format_date(d)),
+        .None => .None,
+    }
+    let limit_val: u64 = cfg.limit
+    let pages_req: u64 = cfg.pages
+    let meta = ReportMeta {
+        schema_version: REPORT_SCHEMA_VERSION,
+        generated_at: std.time.format_rfc3339(std.sys.Clock.wall()),
+        base_url: cfg.base_url.clone(),
+        transport: transport_label(cfg.transport),
+        since: since_opt,
+        limit: limit_val,
+        pages_requested: pages_req,
+        pages_fetched,
+    }
+    let counts = PipelineCounts {
+        raw_fetched: silver.raw_count,
+        deduplicated: silver.deduplicated_count,
+        duplicates_removed: silver.duplicate_count,
+        valid: silver.valid.len(),
+        quarantined: silver.quarantined.len(),
+    }
+
+    let reason_counts = Map.new<str, u64>()
+    let records: Vec<QuarantineEntry> = Vec.with_capacity<QuarantineEntry>(silver.quarantined.len())
+    for q in silver.quarantined {
+        let label = quarantine_reason_label(q.reason)
+        let next_cnt: u64 = match reason_counts.lookup(label) {
+            .Some(c) => c + 1,
+            .None => 1,
+        }
+        reason_counts.insert(label.clone(), next_cnt)
+        records.push(QuarantineEntry {
+            permit_num: q.permit_num.clone(),
+            reason: label,
+            detail: q.detail.clone(),
+        })
+    }
+
+    let by_reason: Vec<QuarantineReasonCount> = []
+    let rkeys = reason_counts.keys_view()
+    for k in rkeys {
+        let c = reason_counts.lookup(k) ?? 0
+        by_reason.push(QuarantineReasonCount { reason: k.clone(), count: c })
+    }
+    by_reason.sort_by(|a, b| {
+        std.Ord.cmp(b.count, a.count).then(std.Ord.cmp(a.reason, b.reason))
+    })
+
+    let quarantine = QuarantineSummary {
+        total: silver.quarantined.len(),
+        by_reason,
+        records,
+    }
+    PipelineReport { meta, counts, gold, quarantine }
+}
+
+/// Atomically writes the pretty-printed report JSON to `path` via `std.sys.Fs.write_atomic`.
+pub fn write_report_atomic(path: str, report: PipelineReport) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let encoded = std.json.encode_pretty(report)
+    let payload = "$encoded\n"
+    std.sys.Fs.write_atomic(path, payload)?
+}
+
+priv fn fmt_opt_cad(v: Option<i64>) -> str {
+    match v {
+        .Some(c) => match CadCents.check(c) {
+            .Some(valid) => format_cad_cents(valid),
+            .None => "n/a",
+        },
+        .None => "n/a",
+    }
+}
+
+priv fn fmt_opt_days(v: Option<f64>) -> str {
+    match v {
+        .Some(d) => "$d",
+        .None => "n/a",
+    }
+}
+
+priv fn clip_col(s: str, width: u64) -> str {
+    let clean = normalize_text(s)
+    if clean.len() <= width {
+        return clean
+    }
+    if width <= 3 {
+        let cut = clean.floor_char_boundary(width)
+        return clean[0..cut].clone()
+    }
+    let cut = clean.floor_char_boundary(width - 3)
+    "${clean[0..cut]}..."
+}
+
+priv fn push_left(mut out: str, text: str, width: u64) {
+    let shown = clip_col(text, width)
+    out.push(shown)
+    if shown.len() < width {
+        for _ in 0..(width - shown.len()) {
+            out.push(" ")
+        }
+    }
+}
+
+priv fn push_right(mut out: str, text: str, width: u64) {
+    let shown = clip_col(text, width)
+    if shown.len() < width {
+        for _ in 0..(width - shown.len()) {
+            out.push(" ")
+        }
+    }
+    out.push(shown)
+}
+
+priv fn push_group_table(mut out: str, title: str, name_hdr: str, groups: [GroupAggregate], include_status: bool) {
+    out.push("\n$title (top $TABLE_TOP_LIMIT)\n")
+    push_left(mut out, name_hdr, 28)
+    out.push(" | ")
+    push_right(mut out, "Permits", 7)
+    out.push(" | ")
+    push_right(mut out, "Priced", 6)
+    out.push(" | ")
+    push_right(mut out, "Total CAD", 14)
+    out.push(" | ")
+    push_right(mut out, "Avg CAD", 12)
+    out.push(" | ")
+    push_right(mut out, "Avg Days", 8)
+    if include_status {
+        out.push(" | ")
+        push_left(mut out, "Top Status", 20)
+    }
+    out.push("\n")
+    let rule_len: u64 = if include_status { 113 } else { 90 }
+    for _ in 0..rule_len {
+        out.push("-")
+    }
+    out.push("\n")
+    if groups.is_empty() {
+        out.push("(no valid records)\n")
+        return
+    }
+    let shown = if groups.len() > TABLE_TOP_LIMIT { TABLE_TOP_LIMIT } else { groups.len() }
+    for i in 0..shown {
+        let g = groups[i]
+        push_left(mut out, g.name, 28)
+        out.push(" | ")
+        push_right(mut out, "${g.total_permits}", 7)
+        out.push(" | ")
+        push_right(mut out, "${g.cost_populated_count}", 6)
+        out.push(" | ")
+        push_right(mut out, fmt_opt_cad(.Some(g.total_cost_cents)), 14)
+        out.push(" | ")
+        push_right(mut out, fmt_opt_cad(g.avg_cost_cents), 12)
+        out.push(" | ")
+        push_right(mut out, fmt_opt_days(g.avg_lead_time_days), 8)
+        if include_status {
+            out.push(" | ")
+            let top_status = if g.by_status.is_empty() {
+                "n/a"
+            } else {
+                "${g.by_status[0].status} (${g.by_status[0].count})"
+            }
+            push_left(mut out, top_status, 20)
+        }
+        out.push("\n")
+    }
+}
+
+/// Renders an aligned plain-text report summary without ANSI escapes or Unicode emojis.
+pub fn render_summary_table(report: PipelineReport) -> str {
+    let out = ""
+    let m = report.meta
+    let c = report.counts
+    let g = report.gold
+    let since_text = m.since ?? "none"
+    out.push("Calgary Building Permits ETL (schema v${m.schema_version})\n")
+    out.push("Generated: ${m.generated_at} | Transport: ${m.transport} | Since: $since_text | Pages: ${m.pages_fetched}/${m.pages_requested}\n")
+    out.push("Counts: fetched=${c.raw_fetched} deduped=${c.deduplicated} dup_removed=${c.duplicates_removed} valid=${c.valid} quarantined=${c.quarantined}\n")
+    out.push("Totals: priced=${g.total_cost_populated} total_cad=${fmt_opt_cad(.Some(g.total_cost_cents))} avg_cad=${fmt_opt_cad(g.avg_cost_cents)} issued=${g.total_issued_permits} avg_lead_days=${fmt_opt_days(g.avg_lead_time_days)}\n")
+
+    push_group_table(mut out, "Communities", "Community", g.by_community, true)
+    push_group_table(mut out, "Permit Classes", "Permit Class", g.by_permit_class, false)
+
+    out.push("\nQuarantine by Reason (total=${report.quarantine.total})\n")
+    push_left(mut out, "Reason", 28)
+    out.push(" | ")
+    push_right(mut out, "Count", 7)
+    out.push("\n")
+    for _ in 0..38 {
+        out.push("-")
+    }
+    out.push("\n")
+    if report.quarantine.by_reason.is_empty() {
+        out.push("(none)\n")
+    } else {
+        for r in report.quarantine.by_reason {
+            push_left(mut out, r.reason, 28)
+            out.push(" | ")
+            push_right(mut out, "${r.count}", 7)
+            out.push("\n")
+        }
+    }
+    out
+}

@@ -1,0 +1,176 @@
+namespace calgary_permits_etl
+
+test "normalize_text trims collapses whitespace and strips control bytes" {
+    assert normalize_text("9999  Online") == "9999 Online"
+    assert normalize_text("  MAYLAND\t\n  HEIGHTS  ") == "MAYLAND HEIGHTS"
+    assert normalize_text("   \t\r\n  ") == ""
+    assert normalize_text("") == ""
+    let with_esc: str = std.text.from_utf8([65u8, 66u8, 27u8, 91u8, 51u8, 49u8, 109u8, 67u8, 127u8])?
+    assert normalize_text(with_esc) == "AB[31mC"
+}
+
+test "parse_cad_cents and format_cad_cents handle exact 0 to 2 decimals" {
+    let a: i64 = parse_cad_cents("7500")?
+    assert a == 750_000
+    let b: i64 = parse_cad_cents("48555.48")?
+    assert b == 4_855_548
+    let c: i64 = parse_cad_cents("34511.6")?
+    assert c == 3_451_160
+    let z: i64 = parse_cad_cents("0")?
+    assert z == 0
+    let z2: i64 = parse_cad_cents(" 0.00 ")?
+    assert z2 == 0
+    let big: i64 = parse_cad_cents("868255213")?
+    assert big == 86_825_521_300
+
+    assert format_cad_cents(CadCents(0)) == "0.00"
+    assert format_cad_cents(CadCents(5)) == "0.05"
+    assert format_cad_cents(CadCents(50)) == "0.50"
+    assert format_cad_cents(CadCents(4_855_548)) == "48555.48"
+}
+
+test "parse_cad_cents rejects negative extra decimals malformed and overflow" {
+    let neg: DomainError = try {
+        let _ = parse_cad_cents("-135513000")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert neg == DomainError.NegativeCost
+
+    let neg_zero: DomainError = try {
+        let _ = parse_cad_cents("-0")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert neg_zero == DomainError.MalformedNumber
+
+    let neg_garbage: DomainError = try {
+        let _ = parse_cad_cents("-abc")?
+        DomainError.NegativeCost
+    } catch {
+        e => e,
+    }
+    assert neg_garbage == DomainError.MalformedNumber
+
+    let extra: DomainError = try {
+        let _ = parse_cad_cents("12.345")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert extra == DomainError.TooManyDecimals
+
+    let bad_list: Vec<str> = ["", "   ", "12.", ".50", "abc", "1.2.3", "+10"]
+    for raw in bad_list {
+        let err: DomainError = try {
+            let _ = parse_cad_cents(raw)?
+            DomainError.Overflow
+        } catch {
+            e => e,
+        }
+        assert err == DomainError.MalformedNumber
+    }
+
+    let ovf: DomainError = try {
+        let _ = parse_cad_cents("99999999999999999999")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert ovf == DomainError.Overflow
+}
+
+test "parse_iso_date and parse_socrata_date validate calendar and format" {
+    let d1 = parse_iso_date("2026-12-30")?
+    assert std.time.format_date(d1) == "2026-12-30"
+
+    let leap = parse_iso_date("2024-02-29")?
+    assert std.time.format_date(leap) == "2024-02-29"
+
+    let applied = parse_socrata_date("2026-12-14T00:00:00.000")?
+    let issued = parse_socrata_date("2026-12-17T00:00:00.000")?
+    assert std.time.days_from_civil(issued) - std.time.days_from_civil(applied) == 3
+
+    let bad_iso: Vec<str> = ["2026-02-29", "2026-13-01", "2026-1-01", "2026-01-01' OR 1=1", ""]
+    for raw in bad_iso {
+        let err: DomainError = try {
+            let _ = parse_iso_date(raw)?
+            DomainError.Overflow
+        } catch {
+            e => e,
+        }
+        assert err == DomainError.InvalidDate
+    }
+
+    let bad_socrata: Vec<str> = ["2026-12-14T25:00:00.000", "2026-12-14 00:00:00.000", "2026-12-14T00:60:00.000", "not-a-date"]
+    for raw in bad_socrata {
+        let err: DomainError = try {
+            let _ = parse_socrata_date(raw)?
+            DomainError.Overflow
+        } catch {
+            e => e,
+        }
+        assert err == DomainError.InvalidDate
+    }
+}
+
+test "parse_calgary_lat and parse_calgary_lon validate bounding box and syntax" {
+    let lat: i64 = parse_calgary_lat("51.053191053423056")?
+    let lon: i64 = parse_calgary_lon("-114.01701558487815")?
+    assert lat == 51_053_191
+    assert lon == -114_017_015
+
+    let zero_lat: DomainError = try {
+        let _ = parse_calgary_lat("0")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert zero_lat == DomainError.OutOfBoundsCoord
+
+    let far_lat: DomainError = try {
+        let _ = parse_calgary_lat("52.0")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert far_lat == DomainError.OutOfBoundsCoord
+
+    let far_lon: DomainError = try {
+        let _ = parse_calgary_lon("-115.0")?
+        DomainError.MalformedNumber
+    } catch {
+        e => e,
+    }
+    assert far_lon == DomainError.OutOfBoundsCoord
+
+    let bad_lat: DomainError = try {
+        let _ = parse_calgary_lat("51.05abc")?
+        DomainError.OutOfBoundsCoord
+    } catch {
+        e => e,
+    }
+    assert bad_lat == DomainError.MalformedNumber
+
+    let alpha_lat: DomainError = try {
+        let _ = parse_calgary_lat("abc")?
+        DomainError.OutOfBoundsCoord
+    } catch {
+        e => e,
+    }
+    assert alpha_lat == DomainError.MalformedNumber
+}
+
+test "RawPermit decodes real Calgary JSON payload with omitted and extra fields" {
+    let payload: str = r#"[{"permitnum":"BP2026-24221","statuscurrent":"Application Received","applieddate":"2026-12-30T00:00:00.000","permitclass":"9999  Online","estprojectcost":"7500","communityname":"MAYLAND","latitude":"51.053191053423056","longitude":"-114.01701558487815","locationswkt":"MULTIPOINT (-114 51)","point":{"type":"Point","coordinates":[-114.017,51.053]},":@computed_region_4b54_tmc4":"12"},{"permitnum":"BP2026-24220","statuscurrent":"Application Received","applieddate":"2026-12-30T00:00:00.000","permitclass":"9999 - Unspecified","communityname":"MAYLAND HEIGHTS","latitude":"51.0618806664215","longitude":"-114.00654718966513"}]"#
+    let rows: Vec<RawPermit> = std.json.decode<Vec<RawPermit>>(payload)?
+    assert rows.len() == 2
+    assert (rows[0].permitnum ?? "") == "BP2026-24221"
+    assert (rows[0].estprojectcost ?? "") == "7500"
+    assert rows[0].issueddate is .None
+    assert (rows[1].permitnum ?? "") == "BP2026-24220"
+    assert rows[1].estprojectcost is .None
+    assert rows[1].completeddate is .None
+}

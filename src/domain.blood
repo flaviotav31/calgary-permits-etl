@@ -1,0 +1,307 @@
+namespace calgary_permits_etl
+
+pub type PageLimit = u64 where self >= 1 && self <= 50_000
+pub type PageCount = u64 where self >= 1 && self <= 100
+pub type CadCents = i64 where self >= 0
+pub type CalgaryLatMicro = i64 where self >= 50_800_000 && self <= 51_250_000
+pub type CalgaryLonMicro = i64 where self >= -114_350_000 && self <= -113_850_000
+
+@derive(Copy, Eq, Show)
+pub enum DomainError {
+    InvalidDate,
+    NegativeCost,
+    TooManyDecimals,
+    MalformedNumber,
+    Overflow,
+    OutOfBoundsCoord,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct RawPermit {
+    pub permitnum: Option<str> = .None,
+    pub statuscurrent: Option<str> = .None,
+    pub applieddate: Option<str> = .None,
+    pub issueddate: Option<str> = .None,
+    pub completeddate: Option<str> = .None,
+    pub permitclass: Option<str> = .None,
+    pub communityname: Option<str> = .None,
+    pub estprojectcost: Option<str> = .None,
+    pub latitude: Option<str> = .None,
+    pub longitude: Option<str> = .None,
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum QuarantineReason {
+    MissingPermitNum,
+    MissingStatus,
+    MissingAppliedDate,
+    InvalidDateFormat,
+    IssuedBeforeApplied,
+    CompletedBeforeIssued,
+    CompletedBeforeApplied,
+    InvalidCost,
+    NegativeCost,
+    InvalidCoordinate,
+    CoordinateOutOfCalgary,
+    MissingCommunity,
+    MissingPermitClass,
+}
+
+pub struct CleanPermit {
+    pub permit_num: str,
+    pub status_current: str,
+    pub applied_day: i64,
+    pub issued_day: Option<i64>,
+    pub completed_day: Option<i64>,
+    pub permit_class: str,
+    pub community_name: str,
+    pub est_project_cost: Option<CadCents>,
+    pub lat_micro: CalgaryLatMicro,
+    pub lon_micro: CalgaryLonMicro,
+}
+
+@derive(Eq, Show)
+pub struct QuarantinedRecord {
+    pub permit_num: str,
+    pub reason: QuarantineReason,
+    pub detail: str,
+}
+
+priv fn is_ascii_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 13u8 || b == 10u8
+}
+
+priv fn is_ascii_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+priv fn parse_two_digits(bytes: [u8], at: u64) -> i64 fails { DomainError } {
+    let hi = bytes[at]
+    let lo = bytes[at + 1]
+    if !is_ascii_digit(hi) || !is_ascii_digit(lo) {
+        fail .InvalidDate
+    }
+    ((hi - 48u8).to_i64() * 10) + (lo - 48u8).to_i64()
+}
+
+/// Trims ASCII whitespace, collapses internal whitespace runs to a single space,
+/// and drops ASCII control characters so textual keys are safe for grouping and terminals.
+pub fn normalize_text(raw: str) -> str {
+    let bytes: [u8] = raw
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let pending_space = false
+    let started = false
+    for b in bytes {
+        if is_ascii_ws(b) {
+            if started {
+                pending_space = true
+            }
+        } else if b >= 32u8 && b != 127u8 {
+            if pending_space {
+                out.push_byte(32u8)
+                pending_space = false
+            }
+            out.push_byte(b)
+            started = true
+        }
+    }
+    out.to_str() ?? ""
+}
+
+/// Strictly parses a `YYYY-MM-DD` calendar date, rejecting extra suffixes and whitespace.
+pub fn parse_iso_date(raw: str) -> std.time.Date fails { DomainError } {
+    let bytes: [u8] = raw
+    if bytes.len() != 10 {
+        fail .InvalidDate
+    }
+    if bytes[4] != 45u8 || bytes[7] != 45u8 {
+        fail .InvalidDate
+    }
+    for i in 0..10 {
+        if i != 4 && i != 7 && !is_ascii_digit(bytes[i]) {
+            fail .InvalidDate
+        }
+    }
+    std.time.parse_date(raw) catch {
+        std.Malformed { .. } => fail .InvalidDate,
+    }
+}
+
+/// Parses a Socrata floating timestamp (`YYYY-MM-DDTHH:MM:SS.mmm`) or ISO date (`YYYY-MM-DD`).
+pub fn parse_socrata_date(raw: str) -> std.time.Date fails { DomainError } {
+    let s = raw.trim()
+    let bytes: [u8] = s
+    if bytes.len() == 10 {
+        return parse_iso_date(s)?
+    }
+    if bytes.len() != 23 {
+        fail .InvalidDate
+    }
+    if bytes[10] != 84u8 || bytes[13] != 58u8 || bytes[16] != 58u8 || bytes[19] != 46u8 {
+        fail .InvalidDate
+    }
+    let hour = parse_two_digits(bytes, 11)?
+    let minute = parse_two_digits(bytes, 14)?
+    let second = parse_two_digits(bytes, 17)?
+    if hour >= 24 || minute >= 60 || second >= 60 {
+        fail .InvalidDate
+    }
+    for i in 20..23 {
+        if !is_ascii_digit(bytes[i]) {
+            fail .InvalidDate
+        }
+    }
+    parse_iso_date(s[0..10])?
+}
+
+priv fn parse_unsigned_cents(s: str) -> i64 fails { DomainError } {
+    let bytes: [u8] = s
+    if bytes.len() == 0 {
+        fail .MalformedNumber
+    }
+    let whole: i64 = 0
+    let int_digits: u64 = 0
+    let i: u64 = 0
+    while i < bytes.len() && bytes[i] != 46u8 {
+        let b = bytes[i]
+        if !is_ascii_digit(b) {
+            fail .MalformedNumber
+        }
+        let d = (b - 48u8).to_i64()
+        if whole > (std.i64.MAX - d) / 10 {
+            fail .Overflow
+        }
+        whole = whole * 10 + d
+        int_digits += 1
+        i += 1
+    }
+    if int_digits == 0 {
+        fail .MalformedNumber
+    }
+    let frac: i64 = 0
+    if i < bytes.len() {
+        i += 1
+        let frac_digits = bytes.len() - i
+        if frac_digits == 0 {
+            fail .MalformedNumber
+        }
+        for j in i..bytes.len() {
+            if !is_ascii_digit(bytes[j]) {
+                fail .MalformedNumber
+            }
+        }
+        if frac_digits > 2 {
+            fail .TooManyDecimals
+        }
+        frac = (bytes[i] - 48u8).to_i64() * 10
+        if frac_digits == 2 {
+            frac = frac + (bytes[i + 1] - 48u8).to_i64()
+        }
+    }
+    if whole > (std.i64.MAX - frac) / 100 {
+        fail .Overflow
+    }
+    whole * 100 + frac
+}
+
+/// Strictly parses a non-negative CAD dollar string with 0 to 2 fractional digits into cents.
+pub fn parse_cad_cents(raw: str) -> CadCents fails { DomainError } {
+    let s = raw.trim()
+    let bytes: [u8] = s
+    if bytes.len() == 0 {
+        fail .MalformedNumber
+    }
+    if bytes[0] == 45u8 {
+        let mag = parse_unsigned_cents(s[1..s.len()])?
+        if mag > 0 {
+            fail .NegativeCost
+        }
+        fail .MalformedNumber
+    }
+    let total = parse_unsigned_cents(s)?
+    let .Some(cents) = CadCents.check(total) else { fail .Overflow }
+    cents
+}
+
+/// Formats integer CAD cents as a decimal string with exactly 2 fractional digits.
+pub fn format_cad_cents(cents: CadCents) -> str {
+    let total: i64 = cents
+    let whole = total / 100
+    let frac = total % 100
+    if frac < 10 {
+        "$whole.0$frac"
+    } else {
+        "$whole.$frac"
+    }
+}
+
+/// Parses a decimal coordinate string into signed microdegrees (truncated beyond 6 fractional digits).
+pub fn parse_coord_micro(raw: str) -> i64 fails { DomainError } {
+    let s = raw.trim()
+    let bytes: [u8] = s
+    if bytes.len() == 0 {
+        fail .MalformedNumber
+    }
+    let neg = false
+    let i: u64 = 0
+    if bytes[0] == 45u8 {
+        neg = true
+        i = 1
+    }
+    let whole: i64 = 0
+    let int_digits: u64 = 0
+    while i < bytes.len() && bytes[i] != 46u8 {
+        let b = bytes[i]
+        if !is_ascii_digit(b) {
+            fail .MalformedNumber
+        }
+        let d = (b - 48u8).to_i64()
+        if whole > 1_000_000 {
+            fail .Overflow
+        }
+        whole = whole * 10 + d
+        int_digits += 1
+        i += 1
+    }
+    if int_digits == 0 {
+        fail .MalformedNumber
+    }
+    if whole > 1_000_000 {
+        fail .Overflow
+    }
+    let frac: i64 = 0
+    let scale: i64 = 100_000
+    if i < bytes.len() {
+        i += 1
+        let frac_digits: u64 = 0
+        while i < bytes.len() {
+            let b = bytes[i]
+            if !is_ascii_digit(b) {
+                fail .MalformedNumber
+            }
+            if frac_digits < 6 {
+                frac = frac + (b - 48u8).to_i64() * scale
+                scale = scale / 10
+            }
+            frac_digits += 1
+            i += 1
+        }
+        if frac_digits == 0 {
+            fail .MalformedNumber
+        }
+    }
+    let mag = whole * 1_000_000 + frac
+    if neg { -mag } else { mag }
+}
+
+pub fn parse_calgary_lat(raw: str) -> CalgaryLatMicro fails { DomainError } {
+    let micro = parse_coord_micro(raw)?
+    let .Some(lat) = CalgaryLatMicro.check(micro) else { fail .OutOfBoundsCoord }
+    lat
+}
+
+pub fn parse_calgary_lon(raw: str) -> CalgaryLonMicro fails { DomainError } {
+    let micro = parse_coord_micro(raw)?
+    let .Some(lon) = CalgaryLonMicro.check(micro) else { fail .OutOfBoundsCoord }
+    lon
+}

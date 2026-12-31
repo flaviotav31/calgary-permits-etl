@@ -1,0 +1,238 @@
+namespace calgary_permits_etl
+
+@derive(Copy, Eq, std.SoA)
+pub struct PermitNumericRow {
+    pub group_idx: u64,
+    pub has_cost: bool,
+    pub cost_cents: i64,
+    pub has_lead_time: bool,
+    pub lead_time_days: i64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct StatusCount {
+    pub status: str,
+    pub count: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct GroupAggregate {
+    pub name: str,
+    pub total_permits: u64,
+    pub by_status: Vec<StatusCount>,
+    pub cost_populated_count: u64,
+    pub total_cost_cents: i64,
+    pub min_cost_cents: Option<i64>,
+    pub avg_cost_cents: Option<i64>,
+    pub max_cost_cents: Option<i64>,
+    pub issued_count: u64,
+    pub avg_lead_time_days: Option<f64>,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct GoldSummary {
+    pub total_valid_permits: u64,
+    pub total_cost_populated: u64,
+    pub total_cost_cents: i64,
+    pub min_cost_cents: Option<i64>,
+    pub avg_cost_cents: Option<i64>,
+    pub max_cost_cents: Option<i64>,
+    pub total_issued_permits: u64,
+    pub avg_lead_time_days: Option<f64>,
+    pub by_community: Vec<GroupAggregate>,
+    pub by_permit_class: Vec<GroupAggregate>,
+}
+
+@derive(Copy)
+priv struct GroupNumericMetrics {
+    cost_count: u64 = 0,
+    cost_sum: i64 = 0,
+    cost_min: i64 = 0,
+    cost_max: i64 = 0,
+    issued_count: u64 = 0,
+    lead_days_sum: i64 = 0,
+}
+
+/// Half-up integer average for non-negative sums, avoiding overflow on `r >= c - r`.
+priv fn rounded_avg_i64(sum: i64, count: u64) -> i64 requires count >= 1 {
+    let c = count.to_i64()
+    let q = sum / c
+    let r = sum % c
+    if r >= c - r { q + 1 } else { q }
+}
+
+priv fn rounded_avg_days(total_days: i64, count: u64) -> f64 fails { std.Overflow } requires count >= 1 {
+    if total_days > std.i64.MAX / 100 {
+        fail std.Overflow {}
+    }
+    rounded_avg_i64(total_days * 100, count).to_f64() / 100.0
+}
+
+priv fn reduce_numeric_columns(rows: PermitNumericRow.SoA, group_count: u64) -> Vec<GroupNumericMetrics> fails { std.Overflow } {
+    let acc = Vec.filled<GroupNumericMetrics>(group_count, GroupNumericMetrics {})
+    let n = rows.len()
+    // Columnar pass 1: project cost metrics over contiguous SoA slices.
+    for i in 0..n {
+        if rows.has_cost[i] {
+            let g = rows.group_idx[i]
+            let c = rows.cost_cents[i]
+            let cur = acc[g]
+            let next_sum = std.i64.checked_add(cur.cost_sum, c)?
+            let next_min = if cur.cost_count == 0 || c < cur.cost_min { c } else { cur.cost_min }
+            let next_max = if cur.cost_count == 0 || c > cur.cost_max { c } else { cur.cost_max }
+            acc[g] = GroupNumericMetrics {
+                cost_count: cur.cost_count + 1,
+                cost_sum: next_sum,
+                cost_min: next_min,
+                cost_max: next_max,
+                ..cur
+            }
+        }
+    }
+    // Columnar pass 2: project lead-time metrics over contiguous SoA slices.
+    for i in 0..n {
+        if rows.has_lead_time[i] {
+            let g = rows.group_idx[i]
+            let d = rows.lead_time_days[i]
+            let cur = acc[g]
+            let next_days = std.i64.checked_add(cur.lead_days_sum, d)?
+            acc[g] = GroupNumericMetrics {
+                issued_count: cur.issued_count + 1,
+                lead_days_sum: next_days,
+                ..cur
+            }
+        }
+    }
+    acc
+}
+
+priv fn build_groups(permits: [CleanPermit], by_community: bool, key: std.crypto.SipKey) -> Vec<GroupAggregate> fails { std.Overflow } {
+    let group_ids = std.SecureMap.with_key<str, u64>(key)
+    let group_names: Vec<str> = []
+    let group_totals: Vec<u64> = []
+    let status_maps: Vec<std.SecureMap<str, u64>> = []
+    let rows = PermitNumericRow.SoA.with_capacity(permits.len())
+
+    for p in permits {
+        let gname = if by_community { p.community_name } else { p.permit_class }
+        let gidx: u64 = match group_ids.get_cloned_str(gname) {
+            .Some(existing) => existing,
+            .None => {
+                let id = group_names.len()
+                group_ids.insert(gname.clone(), id)
+                group_names.push(gname.clone())
+                group_totals.push(0)
+                status_maps.push(std.SecureMap.with_key<str, u64>(key))
+                id
+            },
+        }
+        group_totals[gidx] += 1
+        let smap_idx = status_maps[gidx].index_of_str_opt(p.status_current)
+        match smap_idx {
+            .Some(si) => {
+                status_maps[gidx].with_value_mut(si) { mut c => c += 1 }
+            },
+            .None => {
+                status_maps[gidx].insert(p.status_current.clone(), 1)
+            },
+        }
+        let (has_cost, cost_cents): (bool, i64) = match p.est_project_cost {
+            .Some(c) => {
+                let v: i64 = c
+                (true, v)
+            },
+            .None => (false, 0),
+        }
+        let (has_lead_time, lead_time_days): (bool, i64) = match p.issued_day {
+            .Some(id) => (true, id - p.applied_day),
+            .None => (false, 0),
+        }
+        rows.push(move PermitNumericRow {
+            group_idx: gidx,
+            has_cost,
+            cost_cents,
+            has_lead_time,
+            lead_time_days,
+        })
+    }
+
+    let metrics = reduce_numeric_columns(rows, group_names.len())?
+    let out: Vec<GroupAggregate> = Vec.with_capacity<GroupAggregate>(group_names.len())
+    for i in 0..group_names.len() {
+        let skeys = status_maps[i].keys_view()
+        let svals = status_maps[i].values_view()
+        let by_status: Vec<StatusCount> = Vec.with_capacity<StatusCount>(skeys.len())
+        for j in 0..skeys.len() {
+            by_status.push(StatusCount {
+                status: skeys[j].clone(),
+                count: svals[j],
+            })
+        }
+        by_status.sort_by(|a, b| {
+            std.Ord.cmp(b.count, a.count).then(std.Ord.cmp(a.status, b.status))
+        })
+        let m = metrics[i]
+        let min_cost: Option<i64> = if m.cost_count > 0 { .Some(m.cost_min) } else { .None }
+        let avg_cost: Option<i64> = if m.cost_count > 0 { .Some(rounded_avg_i64(m.cost_sum, m.cost_count)) } else { .None }
+        let max_cost: Option<i64> = if m.cost_count > 0 { .Some(m.cost_max) } else { .None }
+        let avg_lead: Option<f64> = if m.issued_count > 0 { .Some(rounded_avg_days(m.lead_days_sum, m.issued_count)?) } else { .None }
+        out.push(GroupAggregate {
+            name: group_names[i].clone(),
+            total_permits: group_totals[i],
+            by_status,
+            cost_populated_count: m.cost_count,
+            total_cost_cents: m.cost_sum,
+            min_cost_cents: min_cost,
+            avg_cost_cents: avg_cost,
+            max_cost_cents: max_cost,
+            issued_count: m.issued_count,
+            avg_lead_time_days: avg_lead,
+        })
+    }
+    out.sort_by(|a, b| {
+        std.Ord.cmp(b.total_permits, a.total_permits).then(std.Ord.cmp(a.name, b.name))
+    })
+    out
+}
+
+/// Computes deterministic Gold aggregates using a caller-supplied SipHash key and `std.SoA` numeric columns.
+pub fn aggregate_gold(permits: [CleanPermit], key: std.crypto.SipKey) -> GoldSummary fails { std.Overflow } {
+    let global_rows = PermitNumericRow.SoA.with_capacity(permits.len())
+    for p in permits {
+        let (has_cost, cost_cents): (bool, i64) = match p.est_project_cost {
+            .Some(c) => {
+                let v: i64 = c
+                (true, v)
+            },
+            .None => (false, 0),
+        }
+        let (has_lead_time, lead_time_days): (bool, i64) = match p.issued_day {
+            .Some(id) => (true, id - p.applied_day),
+            .None => (false, 0),
+        }
+        global_rows.push(move PermitNumericRow {
+            group_idx: 0,
+            has_cost,
+            cost_cents,
+            has_lead_time,
+            lead_time_days,
+        })
+    }
+    let global_metrics = reduce_numeric_columns(global_rows, 1)?
+    let gm = global_metrics[0]
+    let by_community = build_groups(permits, true, key)?
+    let by_permit_class = build_groups(permits, false, key)?
+
+    GoldSummary {
+        total_valid_permits: permits.len(),
+        total_cost_populated: gm.cost_count,
+        total_cost_cents: gm.cost_sum,
+        min_cost_cents: if gm.cost_count > 0 { .Some(gm.cost_min) } else { .None },
+        avg_cost_cents: if gm.cost_count > 0 { .Some(rounded_avg_i64(gm.cost_sum, gm.cost_count)) } else { .None },
+        max_cost_cents: if gm.cost_count > 0 { .Some(gm.cost_max) } else { .None },
+        total_issued_permits: gm.issued_count,
+        avg_lead_time_days: if gm.issued_count > 0 { .Some(rounded_avg_days(gm.lead_days_sum, gm.issued_count)?) } else { .None },
+        by_community,
+        by_permit_class,
+    }
+}

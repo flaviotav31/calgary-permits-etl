@@ -1,0 +1,7123 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-31T05:55:46.453954893Z",
+    "base_url": "https://data.calgary.ca/resource/c2es-76ed.json",
+    "transport": "curl",
+    "since": "2026-01-01",
+    "limit": 500,
+    "pages_requested": 3,
+    "pages_fetched": 3
+  },
+  "counts": {
+    "raw_fetched": 1500,
+    "deduplicated": 1500,
+    "duplicates_removed": 0,
+    "valid": 1500,
+    "quarantined": 0
+  },
+  "gold": {
+    "total_valid_permits": 1500,
+    "total_cost_populated": 1213,
+    "total_cost_cents": 62547584782,
+    "min_cost_cents": 100,
+    "avg_cost_cents": 51564373,
+    "max_cost_cents": 11000000000,
+    "total_issued_permits": 238,
+    "avg_lead_time_days": 10.87,
+    "by_community": [
+      {
+        "name": "LIVINGSTON",
+        "total_permits": 45,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 32
+          },
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 2
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 2
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 45,
+        "total_cost_cents": 1395452446,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 31010054,
+        "max_cost_cents": 111718948,
+        "issued_count": 5,
+        "avg_lead_time_days": 19.4
+      },
+      {
+        "name": "PINE CREEK",
+        "total_permits": 43,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 23
+          },
+          {
+            "status": "Hold",
+            "count": 7
+          },
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 4
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 42,
+        "total_cost_cents": 936250716,
+        "min_cost_cents": 416912,
+        "avg_cost_cents": 22291684,
+        "max_cost_cents": 150000000,
+        "issued_count": 5,
+        "avg_lead_time_days": 14.8
+      },
+      {
+        "name": "RANGEVIEW",
+        "total_permits": 43,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 32
+          },
+          {
+            "status": "New",
+            "count": 6
+          },
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 43,
+        "total_cost_cents": 1009851847,
+        "min_cost_cents": 3000000,
+        "avg_cost_cents": 23484927,
+        "max_cost_cents": 43777343,
+        "issued_count": 1,
+        "avg_lead_time_days": 21.0
+      },
+      {
+        "name": "GLACIER RIDGE",
+        "total_permits": 36,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 26
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 36,
+        "total_cost_cents": 920852514,
+        "min_cost_cents": 422784,
+        "avg_cost_cents": 25579237,
+        "max_cost_cents": 70000000,
+        "issued_count": 3,
+        "avg_lead_time_days": 15.33
+      },
+      {
+        "name": "DOWNTOWN COMMERCIAL CORE",
+        "total_permits": 34,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 18
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 9
+          },
+          {
+            "status": "Issued Permit",
+            "count": 6
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 34,
+        "total_cost_cents": 16988734146,
+        "min_cost_cents": 650000,
+        "avg_cost_cents": 499668651,
+        "max_cost_cents": 11000000000,
+        "issued_count": 6,
+        "avg_lead_time_days": 4.67
+      },
+      {
+        "name": "MAHOGANY",
+        "total_permits": 34,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 19
+          },
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 33,
+        "total_cost_cents": 1743904140,
+        "min_cost_cents": 173224,
+        "avg_cost_cents": 52845580,
+        "max_cost_cents": 993384722,
+        "issued_count": 6,
+        "avg_lead_time_days": 15.33
+      },
+      {
+        "name": "HUXLEY",
+        "total_permits": 30,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 22
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 30,
+        "total_cost_cents": 732958711,
+        "min_cost_cents": 4158600,
+        "avg_cost_cents": 24431957,
+        "max_cost_cents": 41091534,
+        "issued_count": 6,
+        "avg_lead_time_days": 21.0
+      },
+      {
+        "name": "MORAINE",
+        "total_permits": 30,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 11
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 6
+          },
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "New",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 30,
+        "total_cost_cents": 492618100,
+        "min_cost_cents": 221920,
+        "avg_cost_cents": 16420603,
+        "max_cost_cents": 44962883,
+        "issued_count": 6,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "RICARDO RANCH",
+        "total_permits": 30,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 19
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 30,
+        "total_cost_cents": 985592874,
+        "min_cost_cents": 4243360,
+        "avg_cost_cents": 32853096,
+        "max_cost_cents": 97574840,
+        "issued_count": 3,
+        "avg_lead_time_days": 14.67
+      },
+      {
+        "name": "CORNERSTONE",
+        "total_permits": 28,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 11
+          },
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "New",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 27,
+        "total_cost_cents": 445777639,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 16510283,
+        "max_cost_cents": 45594561,
+        "issued_count": 5,
+        "avg_lead_time_days": 16.0
+      },
+      {
+        "name": "HOMESTEAD",
+        "total_permits": 28,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 20
+          },
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 26,
+        "total_cost_cents": 590376671,
+        "min_cost_cents": 293600,
+        "avg_cost_cents": 22706795,
+        "max_cost_cents": 54501590,
+        "issued_count": 1,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "HOTCHKISS",
+        "total_permits": 28,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 18
+          },
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 27,
+        "total_cost_cents": 544966003,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 20183926,
+        "max_cost_cents": 38782437,
+        "issued_count": 3,
+        "avg_lead_time_days": 17.67
+      },
+      {
+        "name": "HASKAYNE",
+        "total_permits": 26,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 17
+          },
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 26,
+        "total_cost_cents": 1127256935,
+        "min_cost_cents": 1912000,
+        "avg_cost_cents": 43356036,
+        "max_cost_cents": 391210000,
+        "issued_count": 1,
+        "avg_lead_time_days": 10.0
+      },
+      {
+        "name": "SADDLE RIDGE",
+        "total_permits": 26,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 9
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 6
+          },
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 15,
+        "total_cost_cents": 3529994350,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 235332957,
+        "max_cost_cents": 3348170590,
+        "issued_count": 3,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "ALPINE PARK",
+        "total_permits": 25,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 10
+          },
+          {
+            "status": "New",
+            "count": 7
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 4
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 25,
+        "total_cost_cents": 747390086,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 29895603,
+        "max_cost_cents": 107594120,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CITYSCAPE",
+        "total_permits": 23,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 14
+          },
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 23,
+        "total_cost_cents": 615271886,
+        "min_cost_cents": 2581200,
+        "avg_cost_cents": 26750952,
+        "max_cost_cents": 86519652,
+        "issued_count": 2,
+        "avg_lead_time_days": 24.0
+      },
+      {
+        "name": "EAST SHEPARD INDUSTRIAL",
+        "total_permits": 21,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 20
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 20,
+        "total_cost_cents": 1084567533,
+        "min_cost_cents": 1300000,
+        "avg_cost_cents": 54228377,
+        "max_cost_cents": 818528583,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SETON",
+        "total_permits": 19,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 12
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 19,
+        "total_cost_cents": 567336779,
+        "min_cost_cents": 2390000,
+        "avg_cost_cents": 29859830,
+        "max_cost_cents": 167476756,
+        "issued_count": 2,
+        "avg_lead_time_days": 14.5
+      },
+      {
+        "name": "BELTLINE",
+        "total_permits": 17,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 10
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 3
+          },
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 16,
+        "total_cost_cents": 288335600,
+        "min_cost_cents": 700000,
+        "avg_cost_cents": 18020975,
+        "max_cost_cents": 52464500,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "HUNTINGTON HILLS",
+        "total_permits": 17,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 4
+          },
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 23025240,
+        "min_cost_cents": 400000,
+        "avg_cost_cents": 3289320,
+        "max_cost_cents": 9431640,
+        "issued_count": 2,
+        "avg_lead_time_days": 6.5
+      },
+      {
+        "name": "LEGACY",
+        "total_permits": 16,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 11
+          },
+          {
+            "status": "Completed",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 16,
+        "total_cost_cents": 423922761,
+        "min_cost_cents": 2521820,
+        "avg_cost_cents": 26495173,
+        "max_cost_cents": 66833452,
+        "issued_count": 3,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "KILLARNEY/GLENGARRY",
+        "total_permits": 14,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 174874748,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 21859344,
+        "max_cost_cents": 77850455,
+        "issued_count": 3,
+        "avg_lead_time_days": 12.33
+      },
+      {
+        "name": "LEWISBURG",
+        "total_permits": 14,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 10
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 14,
+        "total_cost_cents": 309693762,
+        "min_cost_cents": 4243360,
+        "avg_cost_cents": 22120983,
+        "max_cost_cents": 40951161,
+        "issued_count": 1,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "UNIVERSITY DISTRICT",
+        "total_permits": 14,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 14
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 14,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "BELMONT",
+        "total_permits": 13,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 6
+          },
+          {
+            "status": "Application Received",
+            "count": 5
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 13,
+        "total_cost_cents": 426597607,
+        "min_cost_cents": 3776200,
+        "avg_cost_cents": 32815201,
+        "max_cost_cents": 120000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CARRINGTON",
+        "total_permits": 13,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 7
+          },
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 13,
+        "total_cost_cents": 396355041,
+        "min_cost_cents": 1051088,
+        "avg_cost_cents": 30488849,
+        "max_cost_cents": 82687705,
+        "issued_count": 1,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "VARSITY",
+        "total_permits": 13,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 10,
+        "total_cost_cents": 270331716,
+        "min_cost_cents": 600000,
+        "avg_cost_cents": 27033172,
+        "max_cost_cents": 50000000,
+        "issued_count": 2,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "AMBLERIDGE",
+        "total_permits": 12,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 9
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 12,
+        "total_cost_cents": 319296371,
+        "min_cost_cents": 2693000,
+        "avg_cost_cents": 26608031,
+        "max_cost_cents": 46525294,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BANFF TRAIL",
+        "total_permits": 12,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 4
+          },
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 274791600,
+        "min_cost_cents": 11650,
+        "avg_cost_cents": 39255943,
+        "max_cost_cents": 77942881,
+        "issued_count": 4,
+        "avg_lead_time_days": 8.5
+      },
+      {
+        "name": "EAU CLAIRE",
+        "total_permits": 12,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 3
+          },
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 12,
+        "total_cost_cents": 371544500,
+        "min_cost_cents": 165000,
+        "avg_cost_cents": 30962042,
+        "max_cost_cents": 150000000,
+        "issued_count": 5,
+        "avg_lead_time_days": 4.4
+      },
+      {
+        "name": "LAKEVIEW",
+        "total_permits": 12,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "New",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 468685526,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 58585691,
+        "max_cost_cents": 160000000,
+        "issued_count": 4,
+        "avg_lead_time_days": 5.5
+      },
+      {
+        "name": "BOWNESS",
+        "total_permits": 11,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 198671311,
+        "min_cost_cents": 1912000,
+        "avg_cost_cents": 24833914,
+        "max_cost_cents": 109288079,
+        "issued_count": 3,
+        "avg_lead_time_days": 3.0
+      },
+      {
+        "name": "FOOTHILLS",
+        "total_permits": 11,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 6
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 408956148,
+        "min_cost_cents": 100,
+        "avg_cost_cents": 51119519,
+        "max_cost_cents": 210000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "SILVERADO",
+        "total_permits": 11,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 4
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 10,
+        "total_cost_cents": 212694116,
+        "min_cost_cents": 3900480,
+        "avg_cost_cents": 21269412,
+        "max_cost_cents": 43340000,
+        "issued_count": 2,
+        "avg_lead_time_days": 19.0
+      },
+      {
+        "name": "MARLBOROUGH",
+        "total_permits": 10,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 47097821,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 11774455,
+        "max_cost_cents": 23182731,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "NORTH GLENMORE PARK",
+        "total_permits": 10,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "In Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 365314674,
+        "min_cost_cents": 1069920,
+        "avg_cost_cents": 45664334,
+        "max_cost_cents": 113388456,
+        "issued_count": 3,
+        "avg_lead_time_days": 6.33
+      },
+      {
+        "name": "YORKVILLE",
+        "total_permits": 10,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 10,
+        "total_cost_cents": 107992851,
+        "min_cost_cents": 2007600,
+        "avg_cost_cents": 10799285,
+        "max_cost_cents": 36289059,
+        "issued_count": 3,
+        "avg_lead_time_days": 13.0
+      },
+      {
+        "name": "BRIDLEWOOD",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 9965060,
+        "min_cost_cents": 800000,
+        "avg_cost_cents": 1993012,
+        "max_cost_cents": 2992280,
+        "issued_count": 3,
+        "avg_lead_time_days": 13.33
+      },
+      {
+        "name": "HIGHFIELD",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 7
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 733740000,
+        "min_cost_cents": 440000,
+        "avg_cost_cents": 146748000,
+        "max_cost_cents": 700000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "HORIZON",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 9
+          }
+        ],
+        "cost_populated_count": 9,
+        "total_cost_cents": 101550000,
+        "min_cost_cents": 50000,
+        "avg_cost_cents": 11283333,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "INGLEWOOD",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 3
+          },
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 1657315269,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 276219212,
+        "max_cost_cents": 1596305486,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MANCHESTER INDUSTRIAL",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 6
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 78150000,
+        "min_cost_cents": 150000,
+        "avg_cost_cents": 11164286,
+        "max_cost_cents": 25000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MOUNT PLEASANT",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 6
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 121311462,
+        "min_cost_cents": 2294400,
+        "avg_cost_cents": 17330209,
+        "max_cost_cents": 58397590,
+        "issued_count": 3,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "PANORAMA HILLS",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 20010435,
+        "min_cost_cents": 220000,
+        "avg_cost_cents": 4002087,
+        "max_cost_cents": 8558340,
+        "issued_count": 2,
+        "avg_lead_time_days": 17.5
+      },
+      {
+        "name": "PENBROOKE MEADOWS",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 4
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 8009700,
+        "min_cost_cents": 150000,
+        "avg_cost_cents": 4004850,
+        "max_cost_cents": 7859700,
+        "issued_count": 1,
+        "avg_lead_time_days": 5.0
+      },
+      {
+        "name": "SHAWNESSY",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 357722594,
+        "min_cost_cents": 250000,
+        "avg_cost_cents": 51103228,
+        "max_cost_cents": 342751100,
+        "issued_count": 3,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "WOLF WILLOW",
+        "total_permits": 9,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 8
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 9,
+        "total_cost_cents": 268853426,
+        "min_cost_cents": 800000,
+        "avg_cost_cents": 29872603,
+        "max_cost_cents": 39288441,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ACADIA",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 113736928,
+        "min_cost_cents": 300000,
+        "avg_cost_cents": 18956155,
+        "max_cost_cents": 63634586,
+        "issued_count": 2,
+        "avg_lead_time_days": 9.5
+      },
+      {
+        "name": "CAPITOL HILL",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 162026868,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 32405374,
+        "max_cost_cents": 108715824,
+        "issued_count": 3,
+        "avg_lead_time_days": 8.33
+      },
+      {
+        "name": "DOVER",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 75768263,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 10824038,
+        "max_cost_cents": 35000000,
+        "issued_count": 3,
+        "avg_lead_time_days": 15.0
+      },
+      {
+        "name": "ERIN WOODS",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 226000214,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 37666702,
+        "max_cost_cents": 117090828,
+        "issued_count": 1,
+        "avg_lead_time_days": 10.0
+      },
+      {
+        "name": "HAYSBORO",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 5
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 165146360,
+        "min_cost_cents": 150000,
+        "avg_cost_cents": 23592337,
+        "max_cost_cents": 89023495,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "KINGSLAND",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 5
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 97386811,
+        "min_cost_cents": 3828780,
+        "avg_cost_cents": 24346703,
+        "max_cost_cents": 75000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "LAKE BONAVISTA",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 379883168,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 47485396,
+        "max_cost_cents": 280589100,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "MARTINDALE",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 9988392,
+        "min_cost_cents": 396360,
+        "avg_cost_cents": 2497098,
+        "max_cost_cents": 5092032,
+        "issued_count": 2,
+        "avg_lead_time_days": 13.5
+      },
+      {
+        "name": "MISSION",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 108190000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 13523750,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PARKDALE",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 56320352,
+        "min_cost_cents": 450000,
+        "avg_cost_cents": 11264070,
+        "max_cost_cents": 25393564,
+        "issued_count": 3,
+        "avg_lead_time_days": 2.33
+      },
+      {
+        "name": "WILLOW PARK",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 26968067,
+        "min_cost_cents": 370000,
+        "avg_cost_cents": 4494678,
+        "max_cost_cents": 10000000,
+        "issued_count": 2,
+        "avg_lead_time_days": 11.5
+      },
+      {
+        "name": "COVENTRY HILLS",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 19730097,
+        "min_cost_cents": 2342200,
+        "avg_cost_cents": 3288350,
+        "max_cost_cents": 5318397,
+        "issued_count": 1,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "EVANSTON",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 20619560,
+        "min_cost_cents": 2471260,
+        "avg_cost_cents": 4123912,
+        "max_cost_cents": 5239800,
+        "issued_count": 2,
+        "avg_lead_time_days": 11.5
+      },
+      {
+        "name": "FOREST LAWN",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 5
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 150073300,
+        "min_cost_cents": 2000000,
+        "avg_cost_cents": 37518325,
+        "max_cost_cents": 100940910,
+        "issued_count": 1,
+        "avg_lead_time_days": 15.0
+      },
+      {
+        "name": "MAYLAND HEIGHTS",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2500000,
+        "min_cost_cents": 2500000,
+        "avg_cost_cents": 2500000,
+        "max_cost_cents": 2500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "NOLAN HILL",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 10881670,
+        "min_cost_cents": 489950,
+        "avg_cost_cents": 2720418,
+        "max_cost_cents": 5736000,
+        "issued_count": 2,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "RICHMOND",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 357162543,
+        "min_cost_cents": 1400000,
+        "avg_cost_cents": 59527091,
+        "max_cost_cents": 133226885,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ROYAL OAK",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 5
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 881578187,
+        "min_cost_cents": 2064960,
+        "avg_cost_cents": 146929698,
+        "max_cost_cents": 255292900,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "SOUTHWOOD",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 167216299,
+        "min_cost_cents": 5840200,
+        "avg_cost_cents": 23888043,
+        "max_cost_cents": 50000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "WHITEHORN",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 13027038,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 3256760,
+        "max_cost_cents": 6759342,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BELVEDERE",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 2147340169,
+        "min_cost_cents": 2093640,
+        "avg_cost_cents": 357890028,
+        "max_cost_cents": 1983383089,
+        "issued_count": 2,
+        "avg_lead_time_days": 7.5
+      },
+      {
+        "name": "BRIDGELAND/RIVERSIDE",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 19572674,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 3914535,
+        "max_cost_cents": 14500000,
+        "issued_count": 2,
+        "avg_lead_time_days": 8.5
+      },
+      {
+        "name": "COPPERFIELD",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 14846530,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 3711633,
+        "max_cost_cents": 6200430,
+        "issued_count": 2,
+        "avg_lead_time_days": 12.0
+      },
+      {
+        "name": "CRANSTON",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 9303652,
+        "min_cost_cents": 1087752,
+        "avg_cost_cents": 2325913,
+        "max_cost_cents": 3704500,
+        "issued_count": 2,
+        "avg_lead_time_days": 15.0
+      },
+      {
+        "name": "GLENBROOK",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 17718262,
+        "min_cost_cents": 1700000,
+        "avg_cost_cents": 8859131,
+        "max_cost_cents": 16018262,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "HIDDEN VALLEY",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 25461880,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 8487293,
+        "max_cost_cents": 24625852,
+        "issued_count": 1,
+        "avg_lead_time_days": 0.0
+      },
+      {
+        "name": "MAYLAND",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 1659000,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 276500,
+        "max_cost_cents": 750000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MCKENZIE LAKE",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 13061028,
+        "min_cost_cents": 25000,
+        "avg_cost_cents": 3265257,
+        "max_cost_cents": 12500000,
+        "issued_count": 2,
+        "avg_lead_time_days": 12.0
+      },
+      {
+        "name": "NEW BRIGHTON",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 11229690,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 2245938,
+        "max_cost_cents": 2629000,
+        "issued_count": 3,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "RANCHLANDS",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 9870000,
+        "min_cost_cents": 370000,
+        "avg_cost_cents": 3290000,
+        "max_cost_cents": 8000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ROSSCARROCK",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 58304136,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 14576034,
+        "max_cost_cents": 25294468,
+        "issued_count": 1,
+        "avg_lead_time_days": 5.0
+      },
+      {
+        "name": "SAGE HILL",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 120508714,
+        "min_cost_cents": 370000,
+        "avg_cost_cents": 20084786,
+        "max_cost_cents": 110000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 6.0
+      },
+      {
+        "name": "SILVER SPRINGS",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 69987040,
+        "min_cost_cents": 750000,
+        "avg_cost_cents": 13997408,
+        "max_cost_cents": 55000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WEST HILLHURST",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 133635262,
+        "min_cost_cents": 3500000,
+        "avg_cost_cents": 44545087,
+        "max_cost_cents": 80355133,
+        "issued_count": 3,
+        "avg_lead_time_days": 14.67
+      },
+      {
+        "name": "WESTWINDS",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 5
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 6,
+        "total_cost_cents": 31785000,
+        "min_cost_cents": 50000,
+        "avg_cost_cents": 5297500,
+        "max_cost_cents": 14500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WILDWOOD",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 128682998,
+        "min_cost_cents": 400000,
+        "avg_cost_cents": 25736600,
+        "max_cost_cents": 69176985,
+        "issued_count": 2,
+        "avg_lead_time_days": 17.0
+      },
+      {
+        "name": "WINDSOR PARK",
+        "total_permits": 6,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending - Building By-Law Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 105732912,
+        "min_cost_cents": 4243360,
+        "avg_cost_cents": 52866456,
+        "max_cost_cents": 101489552,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ALBERT PARK/RADISSON HEIGHTS",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 2,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "CANYON MEADOWS",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 4250000,
+        "min_cost_cents": 200000,
+        "avg_cost_cents": 1062500,
+        "max_cost_cents": 3000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CHAPARRAL",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 127546472,
+        "min_cost_cents": 27353034,
+        "avg_cost_cents": 31886618,
+        "max_cost_cents": 37398775,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "DOUGLASDALE/GLEN",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 351925072,
+        "min_cost_cents": 3500772,
+        "avg_cost_cents": 87981268,
+        "max_cost_cents": 185000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "GLENDALE",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 5600000,
+        "min_cost_cents": 600000,
+        "avg_cost_cents": 1866667,
+        "max_cost_cents": 3000000,
+        "issued_count": 3,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "HAWKWOOD",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 22682000,
+        "min_cost_cents": 380000,
+        "avg_cost_cents": 5670500,
+        "max_cost_cents": 10000000,
+        "issued_count": 2,
+        "avg_lead_time_days": 8.5
+      },
+      {
+        "name": "HILLHURST",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 53027496,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 13256874,
+        "max_cost_cents": 36712942,
+        "issued_count": 1,
+        "avg_lead_time_days": 20.0
+      },
+      {
+        "name": "HOUNSFIELD HEIGHTS/BRIAR HILL",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 59883562,
+        "min_cost_cents": 780000,
+        "avg_cost_cents": 19961187,
+        "max_cost_cents": 45661326,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "RENFREW",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 2895160,
+        "min_cost_cents": 4780,
+        "avg_cost_cents": 965053,
+        "max_cost_cents": 2400000,
+        "issued_count": 2,
+        "avg_lead_time_days": 9.5
+      },
+      {
+        "name": "RIVERBEND",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 3
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 426290,
+        "min_cost_cents": 26290,
+        "avg_cost_cents": 213145,
+        "max_cost_cents": 400000,
+        "issued_count": 3,
+        "avg_lead_time_days": 12.67
+      },
+      {
+        "name": "SHAGANAPPI",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "New",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 66365536,
+        "min_cost_cents": 3992616,
+        "avg_cost_cents": 13273107,
+        "max_cost_cents": 24190152,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "STONEY 3",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 5
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 81500000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 16300000,
+        "max_cost_cents": 45000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "VISTA HEIGHTS",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 200000,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 100000,
+        "max_cost_cents": 100000,
+        "issued_count": 2,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "ALTADORE",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 100730897,
+        "min_cost_cents": 2772480,
+        "avg_cost_cents": 33576966,
+        "max_cost_cents": 93367702,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "AUBURN BAY",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 10461692,
+        "min_cost_cents": 916032,
+        "avg_cost_cents": 2615423,
+        "max_cost_cents": 3824000,
+        "issued_count": 2,
+        "avg_lead_time_days": 5.5
+      },
+      {
+        "name": "BRENTWOOD",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 3700000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 1233333,
+        "max_cost_cents": 2000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CALGARY INTERNATIONAL AIRPORT",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 6326064500,
+        "min_cost_cents": 1374700,
+        "avg_cost_cents": 3163032250,
+        "max_cost_cents": 6324689800,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "CHARLESWOOD",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 44037187,
+        "min_cost_cents": 250000,
+        "avg_cost_cents": 14679062,
+        "max_cost_cents": 37422147,
+        "issued_count": 1,
+        "avg_lead_time_days": 6.0
+      },
+      {
+        "name": "CLIFF BUNGALOW",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 235200000,
+        "min_cost_cents": 200000,
+        "avg_cost_cents": 58800000,
+        "max_cost_cents": 110000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CRESCENT HEIGHTS",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 99007330,
+        "min_cost_cents": 4137276,
+        "avg_cost_cents": 24751833,
+        "max_cost_cents": 61980000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "DALHOUSIE",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 9133680,
+        "min_cost_cents": 750000,
+        "avg_cost_cents": 4566840,
+        "max_cost_cents": 8383680,
+        "issued_count": 2,
+        "avg_lead_time_days": 12.0
+      },
+      {
+        "name": "DEERFOOT BUSINESS CENTRE",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 105900000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 35300000,
+        "max_cost_cents": 92400000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "EDGEMONT",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 620000,
+        "min_cost_cents": 120000,
+        "avg_cost_cents": 310000,
+        "max_cost_cents": 500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "EVERGREEN",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 115500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 57750000,
+        "max_cost_cents": 115000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 13.0
+      },
+      {
+        "name": "GOLDEN TRIANGLE",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 2000000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 1000000,
+        "max_cost_cents": 1500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "HIGHLAND PARK",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 121000000,
+        "min_cost_cents": 121000000,
+        "avg_cost_cents": 121000000,
+        "max_cost_cents": 121000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "KEYSTONE HILLS",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 53293764,
+        "min_cost_cents": 6025770,
+        "avg_cost_cents": 13323441,
+        "max_cost_cents": 34544013,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MEADOWLARK PARK",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 36000000,
+        "min_cost_cents": 16000000,
+        "avg_cost_cents": 18000000,
+        "max_cost_cents": 20000000,
+        "issued_count": 2,
+        "avg_lead_time_days": 10.5
+      },
+      {
+        "name": "MONTGOMERY",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 78101274,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 26033758,
+        "max_cost_cents": 75601274,
+        "issued_count": 1,
+        "avg_lead_time_days": 4.0
+      },
+      {
+        "name": "OGDEN",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 8081396,
+        "min_cost_cents": 8081396,
+        "avg_cost_cents": 8081396,
+        "max_cost_cents": 8081396,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "REDSTONE",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 101902291,
+        "min_cost_cents": 300000,
+        "avg_cost_cents": 33967430,
+        "max_cost_cents": 97000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 17.0
+      },
+      {
+        "name": "SHAWNEE SLOPES",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 4
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 140079031,
+        "min_cost_cents": 24624534,
+        "avg_cost_cents": 35019758,
+        "max_cost_cents": 42218071,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SOMERSET",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SOUTH AIRWAYS",
+        "total_permits": 4,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 1500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 750000,
+        "max_cost_cents": 1000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ARBOUR LAKE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 13374804,
+        "min_cost_cents": 3000000,
+        "avg_cost_cents": 6687402,
+        "max_cost_cents": 10374804,
+        "issued_count": 1,
+        "avg_lead_time_days": 13.0
+      },
+      {
+        "name": "ASPEN WOODS",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 6101722,
+        "min_cost_cents": 931722,
+        "avg_cost_cents": 3050861,
+        "max_cost_cents": 5170000,
+        "issued_count": 2,
+        "avg_lead_time_days": 12.0
+      },
+      {
+        "name": "BEDDINGTON HEIGHTS",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 19307711,
+        "min_cost_cents": 4971200,
+        "avg_cost_cents": 9653856,
+        "max_cost_cents": 14336511,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BONAVISTA DOWNS",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 9299028,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 3099676,
+        "max_cost_cents": 5000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "BURNS INDUSTRIAL",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 23500000,
+        "min_cost_cents": 4000000,
+        "avg_cost_cents": 7833333,
+        "max_cost_cents": 12000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CASTLERIDGE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "COLLINGWOOD",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 61277163,
+        "min_cost_cents": 61277163,
+        "avg_cost_cents": 61277163,
+        "max_cost_cents": 61277163,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "CRESTMONT",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 59269069,
+        "min_cost_cents": 4000000,
+        "avg_cost_cents": 19756356,
+        "max_cost_cents": 49533069,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ELBOW PARK",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 16249954,
+        "min_cost_cents": 3000000,
+        "avg_cost_cents": 5416651,
+        "max_cost_cents": 9359146,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "FAIRVIEW",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2800000,
+        "min_cost_cents": 2800000,
+        "avg_cost_cents": 2800000,
+        "max_cost_cents": 2800000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "FAIRVIEW INDUSTRIAL",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 19301000,
+        "min_cost_cents": 1000,
+        "avg_cost_cents": 6433667,
+        "max_cost_cents": 18500000,
+        "issued_count": 1,
+        "avg_lead_time_days": 2.0
+      },
+      {
+        "name": "FALCONRIDGE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 3979850,
+        "min_cost_cents": 50000,
+        "avg_cost_cents": 1989925,
+        "max_cost_cents": 3929850,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "FOREST HEIGHTS",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 13.0
+      },
+      {
+        "name": "GREENVIEW INDUSTRIAL PARK",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 95944550,
+        "min_cost_cents": 2000000,
+        "avg_cost_cents": 31981517,
+        "max_cost_cents": 87944550,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "HAMPTONS",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 34291000,
+        "min_cost_cents": 4541000,
+        "avg_cost_cents": 11430333,
+        "max_cost_cents": 20000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "KELVIN GROVE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 13819220,
+        "min_cost_cents": 2593872,
+        "avg_cost_cents": 4606407,
+        "max_cost_cents": 7406592,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "KINCORA",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 8990695,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 4495348,
+        "max_cost_cents": 7990695,
+        "issued_count": 1,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "MAPLE RIDGE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 57581664,
+        "min_cost_cents": 5554944,
+        "avg_cost_cents": 28790832,
+        "max_cost_cents": 52026720,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MCCALL",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 50010000,
+        "min_cost_cents": 10000,
+        "avg_cost_cents": 25005000,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MCKENZIE TOWNE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 9938952,
+        "min_cost_cents": 1022920,
+        "avg_cost_cents": 3312984,
+        "max_cost_cents": 5092032,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "MIDNAPORE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 12282760,
+        "min_cost_cents": 3000000,
+        "avg_cost_cents": 4094253,
+        "max_cost_cents": 5602160,
+        "issued_count": 1,
+        "avg_lead_time_days": 2.0
+      },
+      {
+        "name": "MONTEREY PARK",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 350000,
+        "min_cost_cents": 350000,
+        "avg_cost_cents": 350000,
+        "max_cost_cents": 350000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "OAKRIDGE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 29079975,
+        "min_cost_cents": 6692000,
+        "avg_cost_cents": 9693325,
+        "max_cost_cents": 13000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PARKLAND",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 15683708,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 5227903,
+        "max_cost_cents": 8447680,
+        "issued_count": 2,
+        "avg_lead_time_days": 7.5
+      },
+      {
+        "name": "ROCKY RIDGE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 54465765,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 18155255,
+        "max_cost_cents": 48295705,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "RUNDLE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 13556828,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 6778414,
+        "max_cost_cents": 13320800,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SHEPARD INDUSTRIAL",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 78800000,
+        "min_cost_cents": 1800000,
+        "avg_cost_cents": 26266667,
+        "max_cost_cents": 75000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SIGNAL HILL",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 2998680,
+        "min_cost_cents": 380000,
+        "avg_cost_cents": 1499340,
+        "max_cost_cents": 2618680,
+        "issued_count": 1,
+        "avg_lead_time_days": 5.0
+      },
+      {
+        "name": "SKYVIEW RANCH",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 12140211,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 4046737,
+        "max_cost_cents": 7396851,
+        "issued_count": 2,
+        "avg_lead_time_days": 12.5
+      },
+      {
+        "name": "SOUTHVIEW",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 1500000,
+        "max_cost_cents": 1500000,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "SPRUCE CLIFF",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 3973328,
+        "min_cost_cents": 3973328,
+        "avg_cost_cents": 3973328,
+        "max_cost_cents": 3973328,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "STRATHCONA PARK",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 3682416,
+        "min_cost_cents": 250000,
+        "avg_cost_cents": 1227472,
+        "max_cost_cents": 1800000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "TARADALE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 8443812,
+        "min_cost_cents": 812600,
+        "avg_cost_cents": 4221906,
+        "max_cost_cents": 7631212,
+        "issued_count": 1,
+        "avg_lead_time_days": 10.0
+      },
+      {
+        "name": "TUXEDO PARK",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 95354929,
+        "min_cost_cents": 200000,
+        "avg_cost_cents": 31784976,
+        "max_cost_cents": 59706235,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WOODBINE",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 5500000,
+        "min_cost_cents": 2500000,
+        "avg_cost_cents": 2750000,
+        "max_cost_cents": 3000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ABBEYDALE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 7222191,
+        "min_cost_cents": 7222191,
+        "avg_cost_cents": 7222191,
+        "max_cost_cents": 7222191,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "APPLEWOOD PARK",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 1,
+        "avg_lead_time_days": 11.0
+      },
+      {
+        "name": "CAMBRIAN HEIGHTS",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 58455909,
+        "min_cost_cents": 13344024,
+        "avg_cost_cents": 29227955,
+        "max_cost_cents": 45111885,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CEDARBRAE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 880800,
+        "min_cost_cents": 880800,
+        "avg_cost_cents": 880800,
+        "max_cost_cents": 880800,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "CHINOOK PARK",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 120594721,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 60297361,
+        "max_cost_cents": 119594721,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CITADEL",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 350000,
+        "min_cost_cents": 350000,
+        "avg_cost_cents": 350000,
+        "max_cost_cents": 350000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "DISCOVERY RIDGE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 140928,
+        "min_cost_cents": 140928,
+        "avg_cost_cents": 140928,
+        "max_cost_cents": 140928,
+        "issued_count": 1,
+        "avg_lead_time_days": 6.0
+      },
+      {
+        "name": "EAST FAIRVIEW INDUSTRIAL",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 290000000,
+        "min_cost_cents": 80000000,
+        "avg_cost_cents": 145000000,
+        "max_cost_cents": 210000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "GLAMORGAN",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 22.0
+      },
+      {
+        "name": "GREAT PLAINS",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 18559500,
+        "min_cost_cents": 2000000,
+        "avg_cost_cents": 9279750,
+        "max_cost_cents": 16559500,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "HIGHWOOD",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 9759728,
+        "min_cost_cents": 4879864,
+        "avg_cost_cents": 4879864,
+        "max_cost_cents": 4879864,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MARLBOROUGH PARK",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 10000000,
+        "min_cost_cents": 10000000,
+        "avg_cost_cents": 10000000,
+        "max_cost_cents": 10000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "NORTH AIRWAYS",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 351490000,
+        "min_cost_cents": 250000,
+        "avg_cost_cents": 175745000,
+        "max_cost_cents": 351240000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "NORTH HAVEN UPPER",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 38542704,
+        "min_cost_cents": 9606300,
+        "avg_cost_cents": 19271352,
+        "max_cost_cents": 28936404,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PINERIDGE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 400000,
+        "min_cost_cents": 400000,
+        "avg_cost_cents": 400000,
+        "max_cost_cents": 400000,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "RESIDUAL WARD 12 - SUB AREA 12A",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 152144000,
+        "min_cost_cents": 12144000,
+        "avg_cost_cents": 76072000,
+        "max_cost_cents": 140000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SECTION 23",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SHERWOOD",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 14.0
+      },
+      {
+        "name": "STONEY 1",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "STONEY 2",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 156500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 78250000,
+        "max_cost_cents": 155000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SUNDANCE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 2000000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 1000000,
+        "max_cost_cents": 1000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 16.0
+      },
+      {
+        "name": "SUNRIDGE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 11500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 5750000,
+        "max_cost_cents": 10000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "TEMPLE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 200000,
+        "min_cost_cents": 200000,
+        "avg_cost_cents": 200000,
+        "max_cost_cents": 200000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "THORNCLIFFE",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 42251793,
+        "min_cost_cents": 6276140,
+        "avg_cost_cents": 21125897,
+        "max_cost_cents": 35975653,
+        "issued_count": 1,
+        "avg_lead_time_days": 15.0
+      },
+      {
+        "name": "TUSCANY",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 8152256,
+        "min_cost_cents": 8152256,
+        "avg_cost_cents": 8152256,
+        "max_cost_cents": 8152256,
+        "issued_count": 1,
+        "avg_lead_time_days": 17.0
+      },
+      {
+        "name": "Undefined",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 77312326,
+        "min_cost_cents": 34948266,
+        "avg_cost_cents": 38656163,
+        "max_cost_cents": 42364060,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WALDEN",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 4748452,
+        "min_cost_cents": 979900,
+        "avg_cost_cents": 2374226,
+        "max_cost_cents": 3768552,
+        "issued_count": 2,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "WEST SPRINGS",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 78063081,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 39031541,
+        "max_cost_cents": 77063081,
+        "issued_count": 1,
+        "avg_lead_time_days": 15.0
+      },
+      {
+        "name": "WINSTON HEIGHTS/MOUNTVIEW",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "ALYTH/BONNYBROOK",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BANKVIEW",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 10.0
+      },
+      {
+        "name": "BAYVIEW",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BEL-AIRE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 50000000,
+        "min_cost_cents": 50000000,
+        "avg_cost_cents": 50000000,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BRAESIDE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 4000000,
+        "min_cost_cents": 4000000,
+        "avg_cost_cents": 4000000,
+        "max_cost_cents": 4000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CHRISTIE PARK",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 4273320,
+        "min_cost_cents": 4273320,
+        "avg_cost_cents": 4273320,
+        "max_cost_cents": 4273320,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "COACH HILL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CORAL SPRINGS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "COUGAR RIDGE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2954040,
+        "min_cost_cents": 2954040,
+        "avg_cost_cents": 2954040,
+        "max_cost_cents": 2954040,
+        "issued_count": 1,
+        "avg_lead_time_days": 2.0
+      },
+      {
+        "name": "COUNTRY HILLS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 5056407,
+        "min_cost_cents": 5056407,
+        "avg_cost_cents": 5056407,
+        "max_cost_cents": 5056407,
+        "issued_count": 1,
+        "avg_lead_time_days": 27.0
+      },
+      {
+        "name": "COUNTRY HILLS VILLAGE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2000000,
+        "min_cost_cents": 2000000,
+        "avg_cost_cents": 2000000,
+        "max_cost_cents": 2000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "CURRIE BARRACKS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2276224068,
+        "min_cost_cents": 2276224068,
+        "avg_cost_cents": 2276224068,
+        "max_cost_cents": 2276224068,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "DEER RIDGE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 8951325,
+        "min_cost_cents": 8951325,
+        "avg_cost_cents": 8951325,
+        "max_cost_cents": 8951325,
+        "issued_count": 1,
+        "avg_lead_time_days": 18.0
+      },
+      {
+        "name": "DOWNTOWN EAST VILLAGE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 474000,
+        "min_cost_cents": 474000,
+        "avg_cost_cents": 474000,
+        "max_cost_cents": 474000,
+        "issued_count": 1,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "EASTFIELD",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ERLTON",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "FOREST LAWN INDUSTRIAL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 4320000,
+        "min_cost_cents": 4320000,
+        "avg_cost_cents": 4320000,
+        "max_cost_cents": 4320000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "FRANKLIN",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "GLENDEER BUSINESS PARK",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 50000000,
+        "min_cost_cents": 50000000,
+        "avg_cost_cents": 50000000,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "LINCOLN PARK",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 26000000,
+        "min_cost_cents": 26000000,
+        "avg_cost_cents": 26000000,
+        "max_cost_cents": 26000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "LOWER MOUNT ROYAL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 680000,
+        "min_cost_cents": 680000,
+        "avg_cost_cents": 680000,
+        "max_cost_cents": 680000,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "MACEWAN GLEN",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1300000,
+        "min_cost_cents": 1300000,
+        "avg_cost_cents": 1300000,
+        "max_cost_cents": 1300000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MANCHESTER",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MAYFAIR",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MERIDIAN",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2200000,
+        "min_cost_cents": 2200000,
+        "avg_cost_cents": 2200000,
+        "max_cost_cents": 2200000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "NORTH HAVEN",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "OSPREY HILL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 3728400,
+        "min_cost_cents": 3728400,
+        "avg_cost_cents": 3728400,
+        "max_cost_cents": 3728400,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PALLISER",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 10000000,
+        "min_cost_cents": 10000000,
+        "avg_cost_cents": 10000000,
+        "max_cost_cents": 10000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PEGASUS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 5000000,
+        "min_cost_cents": 5000000,
+        "avg_cost_cents": 5000000,
+        "max_cost_cents": 5000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "PUMP HILL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 5988247,
+        "min_cost_cents": 5988247,
+        "avg_cost_cents": 5988247,
+        "max_cost_cents": 5988247,
+        "issued_count": 1,
+        "avg_lead_time_days": 16.0
+      },
+      {
+        "name": "QUEENSLAND",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "RAMSAY",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 236028,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 236028,
+        "max_cost_cents": 236028,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "RESIDUAL WARD 10 - SUB AREA 10E",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 91676520,
+        "min_cost_cents": 91676520,
+        "avg_cost_cents": 91676520,
+        "max_cost_cents": 91676520,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "RESIDUAL WARD 13 - SUB AREA 13G",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 7500000,
+        "min_cost_cents": 7500000,
+        "avg_cost_cents": 7500000,
+        "max_cost_cents": 7500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ROSEDALE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 2.0
+      },
+      {
+        "name": "SADDLE RIDGE INDUSTRIAL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 1500000,
+        "max_cost_cents": 1500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SANDSTONE VALLEY",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1000000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 1000000,
+        "max_cost_cents": 1000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SCENIC ACRES",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 15000000,
+        "min_cost_cents": 15000000,
+        "avg_cost_cents": 15000000,
+        "max_cost_cents": 15000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SKYLINE EAST",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 120000000,
+        "min_cost_cents": 120000000,
+        "avg_cost_cents": 120000000,
+        "max_cost_cents": 120000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SKYLINE WEST",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 430000,
+        "min_cost_cents": 430000,
+        "avg_cost_cents": 430000,
+        "max_cost_cents": 430000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SOUTH CALGARY",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 60786706,
+        "min_cost_cents": 60786706,
+        "avg_cost_cents": 60786706,
+        "max_cost_cents": 60786706,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SOUTH FOOTHILLS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SPRINGBANK HILL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 49797247,
+        "min_cost_cents": 49797247,
+        "avg_cost_cents": 49797247,
+        "max_cost_cents": 49797247,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "ST. ANDREWS HEIGHTS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 25000000,
+        "min_cost_cents": 25000000,
+        "avg_cost_cents": 25000000,
+        "max_cost_cents": 25000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "STARFIELD",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 75000,
+        "min_cost_cents": 75000,
+        "avg_cost_cents": 75000,
+        "max_cost_cents": 75000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "STONEGATE LANDING",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SUNALTA",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "SUNNYSIDE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2600000,
+        "min_cost_cents": 2600000,
+        "avg_cost_cents": 2600000,
+        "max_cost_cents": 2600000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "UNIVERSITY HEIGHTS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 132000000,
+        "min_cost_cents": 132000000,
+        "avg_cost_cents": 132000000,
+        "max_cost_cents": 132000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "UPPER MOUNT ROYAL",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "VALLEY RIDGE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 17000000,
+        "min_cost_cents": 17000000,
+        "avg_cost_cents": 17000000,
+        "max_cost_cents": 17000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "VALLEYFIELD",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 4500000,
+        "min_cost_cents": 4500000,
+        "avg_cost_cents": 4500000,
+        "max_cost_cents": 4500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WESTGATE",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 6.0
+      },
+      {
+        "name": "WOODLANDS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 35235882,
+        "min_cost_cents": 35235882,
+        "avg_cost_cents": 35235882,
+        "max_cost_cents": 35235882,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      }
+    ],
+    "by_permit_class": [
+      {
+        "name": "1106 - Single Family House",
+        "total_permits": 323,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 298
+          },
+          {
+            "status": "New",
+            "count": 18
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 5
+          },
+          {
+            "status": "Pending - Building By-Law Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 320,
+        "total_cost_cents": 11357522353,
+        "min_cost_cents": 9224980,
+        "avg_cost_cents": 35492257,
+        "max_cost_cents": 101489552,
+        "issued_count": 5,
+        "avg_lead_time_days": 22.6
+      },
+      {
+        "name": "9999 - Unspecified",
+        "total_permits": 234,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 78
+          },
+          {
+            "status": "Hold",
+            "count": 64
+          },
+          {
+            "status": "Application Received",
+            "count": 51
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 32
+          },
+          {
+            "status": "Completed",
+            "count": 6
+          },
+          {
+            "status": "Cancelled",
+            "count": 2
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 4,
+        "total_cost_cents": 15136400,
+        "min_cost_cents": 350000,
+        "avg_cost_cents": 3784100,
+        "max_cost_cents": 7000000,
+        "issued_count": 84,
+        "avg_lead_time_days": 8.33
+      },
+      {
+        "name": "9999 Online",
+        "total_permits": 226,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 223
+          },
+          {
+            "status": "Cancelled",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 201,
+        "total_cost_cents": 8111384109,
+        "min_cost_cents": 100,
+        "avg_cost_cents": 40355145,
+        "max_cost_cents": 670000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1110 - Below Grade Suite",
+        "total_permits": 123,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 41
+          },
+          {
+            "status": "Issued Permit",
+            "count": 36
+          },
+          {
+            "status": "Hold",
+            "count": 27
+          },
+          {
+            "status": "New",
+            "count": 8
+          },
+          {
+            "status": "Application Received",
+            "count": 6
+          },
+          {
+            "status": "In Review",
+            "count": 3
+          },
+          {
+            "status": "Cancelled",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 121,
+        "total_cost_cents": 727203734,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 6009948,
+        "max_cost_cents": 13344024,
+        "issued_count": 36,
+        "avg_lead_time_days": 13.94
+      },
+      {
+        "name": "1101 - Basement Development",
+        "total_permits": 95,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 31
+          },
+          {
+            "status": "Hold",
+            "count": 25
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 18
+          },
+          {
+            "status": "Application Received",
+            "count": 7
+          },
+          {
+            "status": "Cancelled",
+            "count": 4
+          },
+          {
+            "status": "Completed",
+            "count": 4
+          },
+          {
+            "status": "New",
+            "count": 4
+          },
+          {
+            "status": "In Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 91,
+        "total_cost_cents": 355550181,
+        "min_cost_cents": 4780,
+        "avg_cost_cents": 3907145,
+        "max_cost_cents": 52026720,
+        "issued_count": 35,
+        "avg_lead_time_days": 9.51
+      },
+      {
+        "name": "1101 - Improvements (Single Family)",
+        "total_permits": 95,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 29
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 23
+          },
+          {
+            "status": "Issued Permit",
+            "count": 18
+          },
+          {
+            "status": "New",
+            "count": 10
+          },
+          {
+            "status": "In Review",
+            "count": 8
+          },
+          {
+            "status": "Cancelled",
+            "count": 5
+          },
+          {
+            "status": "Application Received",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 90,
+        "total_cost_cents": 634814321,
+        "min_cost_cents": 25000,
+        "avg_cost_cents": 7053492,
+        "max_cost_cents": 70000000,
+        "issued_count": 19,
+        "avg_lead_time_days": 14.11
+      },
+      {
+        "name": "1301 - Private Detached Garage",
+        "total_permits": 87,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 43
+          },
+          {
+            "status": "Hold",
+            "count": 13
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 12
+          },
+          {
+            "status": "Issued Permit",
+            "count": 11
+          },
+          {
+            "status": "Application Received",
+            "count": 4
+          },
+          {
+            "status": "In Review",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 86,
+        "total_cost_cents": 377983366,
+        "min_cost_cents": 433691,
+        "avg_cost_cents": 4395155,
+        "max_cost_cents": 11881408,
+        "issued_count": 13,
+        "avg_lead_time_days": 13.92
+      },
+      {
+        "name": "1407 - Two Family Semi-Detached (1 Unit)",
+        "total_permits": 87,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 71
+          },
+          {
+            "status": "Pre Backfill Phase",
+            "count": 9
+          },
+          {
+            "status": "New",
+            "count": 6
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 86,
+        "total_cost_cents": 1623645610,
+        "min_cost_cents": 12634592,
+        "avg_cost_cents": 18879600,
+        "max_cost_cents": 25393564,
+        "issued_count": 9,
+        "avg_lead_time_days": 25.22
+      },
+      {
+        "name": "1106 - Addition",
+        "total_permits": 25,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 9
+          },
+          {
+            "status": "New",
+            "count": 7
+          },
+          {
+            "status": "Hold",
+            "count": 6
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 24,
+        "total_cost_cents": 425977839,
+        "min_cost_cents": 221920,
+        "avg_cost_cents": 17749077,
+        "max_cost_cents": 113388456,
+        "issued_count": 1,
+        "avg_lead_time_days": 16.0
+      },
+      {
+        "name": "1506 - Apt Apartment",
+        "total_permits": 21,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 10
+          },
+          {
+            "status": "Issued Permit",
+            "count": 4
+          },
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Completed",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 21,
+        "total_cost_cents": 13808258601,
+        "min_cost_cents": 400000,
+        "avg_cost_cents": 657536124,
+        "max_cost_cents": 3348170590,
+        "issued_count": 5,
+        "avg_lead_time_days": 3.8
+      },
+      {
+        "name": "1706 - Rhs Rowhouse",
+        "total_permits": 19,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 14
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 3
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 18,
+        "total_cost_cents": 1484183791,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 82454655,
+        "max_cost_cents": 150000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 18.0
+      },
+      {
+        "name": "1104 - Deck",
+        "total_permits": 17,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 6
+          },
+          {
+            "status": "Hold",
+            "count": 5
+          },
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 17,
+        "total_cost_cents": 36533455,
+        "min_cost_cents": 140928,
+        "avg_cost_cents": 2149027,
+        "max_cost_cents": 13465999,
+        "issued_count": 5,
+        "avg_lead_time_days": 15.8
+      },
+      {
+        "name": "3402 - Office",
+        "total_permits": 17,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 7
+          },
+          {
+            "status": "Issued Permit",
+            "count": 4
+          },
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 3
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 2
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 17,
+        "total_cost_cents": 675440746,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 39731809,
+        "max_cost_cents": 250000000,
+        "issued_count": 4,
+        "avg_lead_time_days": 3.5
+      },
+      {
+        "name": "1606 - Ths Townhouse",
+        "total_permits": 15,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 11
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 3
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 14,
+        "total_cost_cents": 1301263391,
+        "min_cost_cents": 2693000,
+        "avg_cost_cents": 92947385,
+        "max_cost_cents": 162096201,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1113 - Detached Garage Dwelling Unit",
+        "total_permits": 11,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 5
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 4
+          },
+          {
+            "status": "In Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 11,
+        "total_cost_cents": 129853706,
+        "min_cost_cents": 5592072,
+        "avg_cost_cents": 11804882,
+        "max_cost_cents": 16018262,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3204 - Warehouse/Office",
+        "total_permits": 10,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 5
+          },
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Cancelled",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 7319641831,
+        "min_cost_cents": 150000,
+        "avg_cost_cents": 1045663119,
+        "max_cost_cents": 6324689800,
+        "issued_count": 2,
+        "avg_lead_time_days": 5.0
+      },
+      {
+        "name": "1103 - Solid Fuel Fireplace",
+        "total_permits": 8,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 5
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 2
+          },
+          {
+            "status": "In Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 8,
+        "total_cost_cents": 1888224,
+        "min_cost_cents": 236028,
+        "avg_cost_cents": 236028,
+        "max_cost_cents": 236028,
+        "issued_count": 5,
+        "avg_lead_time_days": 4.8
+      },
+      {
+        "name": "1115 - Hot Tub",
+        "total_permits": 7,
+        "by_status": [
+          {
+            "status": "Pending Plans Review",
+            "count": 4
+          },
+          {
+            "status": "Application Received",
+            "count": 1
+          },
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 7,
+        "total_cost_cents": 10428504,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 1489786,
+        "max_cost_cents": 2228504,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3106 - Retail Shop",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 5
+          }
+        ],
+        "cost_populated_count": 5,
+        "total_cost_cents": 75863200,
+        "min_cost_cents": 2000000,
+        "avg_cost_cents": 15172640,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3399 - Motor-Vehicle Misc.",
+        "total_permits": 5,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 5
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 89189550,
+        "min_cost_cents": 10000,
+        "avg_cost_cents": 29729850,
+        "max_cost_cents": 87944550,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1601 - Basement Development",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 7843980,
+        "min_cost_cents": 2093640,
+        "avg_cost_cents": 2614660,
+        "max_cost_cents": 2968380,
+        "issued_count": 1,
+        "avg_lead_time_days": 9.0
+      },
+      {
+        "name": "1799 - Rhs Accessory Building",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Prescreen Review",
+            "count": 2
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 29132390,
+        "min_cost_cents": 5000000,
+        "avg_cost_cents": 9710797,
+        "max_cost_cents": 17132390,
+        "issued_count": 1,
+        "avg_lead_time_days": 21.0
+      },
+      {
+        "name": "2199 - Indust/Manufacture Misc.",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 3
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 140000000,
+        "min_cost_cents": 140000000,
+        "avg_cost_cents": 140000000,
+        "max_cost_cents": 140000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "4002 - Vacant",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 46330000,
+        "min_cost_cents": 4250000,
+        "avg_cost_cents": 15443333,
+        "max_cost_cents": 31500000,
+        "issued_count": 2,
+        "avg_lead_time_days": 4.0
+      },
+      {
+        "name": "5107 - Museum",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 2
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 601848700,
+        "min_cost_cents": 474000,
+        "avg_cost_cents": 200616233,
+        "max_cost_cents": 600000000,
+        "issued_count": 2,
+        "avg_lead_time_days": 7.0
+      },
+      {
+        "name": "5401 - Church",
+        "total_permits": 3,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 3,
+        "total_cost_cents": 44000000,
+        "min_cost_cents": 4000000,
+        "avg_cost_cents": 14666667,
+        "max_cost_cents": 35000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1105 - Retaining Wall",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 4500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 2250000,
+        "max_cost_cents": 4000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1114 - Detached Garden Suite",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 25509332,
+        "min_cost_cents": 10956358,
+        "avg_cost_cents": 12754666,
+        "max_cost_cents": 14552974,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1116 - Repair After Fire",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 27000000,
+        "min_cost_cents": 12000000,
+        "avg_cost_cents": 13500000,
+        "max_cost_cents": 15000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1199 - Accessory Building",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "In Review",
+            "count": 1
+          },
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 1000000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1301 - Detached Garage",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 3400000,
+        "min_cost_cents": 400000,
+        "avg_cost_cents": 1700000,
+        "max_cost_cents": 3000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1408 - Tfy Semi Detached (2 Unit)",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 75839036,
+        "min_cost_cents": 35448694,
+        "avg_cost_cents": 37919518,
+        "max_cost_cents": 40390342,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1501 - Apt Improvements",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          },
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 119464500,
+        "min_cost_cents": 52464500,
+        "avg_cost_cents": 59732250,
+        "max_cost_cents": 67000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "3299 - Storage/Warehouse Misc.",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 126912402,
+        "min_cost_cents": 35235882,
+        "avg_cost_cents": 63456201,
+        "max_cost_cents": 91676520,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3599 - Recreation Misc.",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 850000000,
+        "min_cost_cents": 150000000,
+        "avg_cost_cents": 425000000,
+        "max_cost_cents": 700000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3608 - Restaurant",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 75000000,
+        "min_cost_cents": 75000000,
+        "avg_cost_cents": 75000000,
+        "max_cost_cents": 75000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3613 - Restaurant - Licensed",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 90011650,
+        "min_cost_cents": 11650,
+        "avg_cost_cents": 45005825,
+        "max_cost_cents": 90000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "6305 - Fire",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          },
+          {
+            "status": "Pending Prescreen Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 400210000,
+        "min_cost_cents": 9000000,
+        "avg_cost_cents": 200105000,
+        "max_cost_cents": 391210000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "7103 - Special Function - Class 1",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 1
+          },
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 15900000,
+        "min_cost_cents": 1200000,
+        "avg_cost_cents": 7950000,
+        "max_cost_cents": 14700000,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "1102 - Carport",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2772480,
+        "min_cost_cents": 2772480,
+        "avg_cost_cents": 2772480,
+        "max_cost_cents": 2772480,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1106 - House",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 1,
+        "avg_lead_time_days": 0.0
+      },
+      {
+        "name": "1401 - Improvements (Two Family)",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 100000,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 100000,
+        "max_cost_cents": 100000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1405 - Retaining Wall",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1000000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 1000000,
+        "max_cost_cents": 1000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1407 - Tfy Semi Detached (1 Unit)",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "1501 - Improvements (Townhouse)",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "New",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1800000,
+        "min_cost_cents": 1800000,
+        "avg_cost_cents": 1800000,
+        "max_cost_cents": 1800000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "2115 - Machine Shop",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 1500000,
+        "max_cost_cents": 1500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "2306 - Parking Garage",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 3000000,
+        "min_cost_cents": 3000000,
+        "avg_cost_cents": 3000000,
+        "max_cost_cents": 3000000,
+        "issued_count": 1,
+        "avg_lead_time_days": 2.0
+      },
+      {
+        "name": "2309 - Terminal-Bus",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 50000000,
+        "min_cost_cents": 50000000,
+        "avg_cost_cents": 50000000,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "2498 - Engineer/Communication Misc.",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 250000,
+        "min_cost_cents": 250000,
+        "avg_cost_cents": 250000,
+        "max_cost_cents": 250000,
+        "issued_count": 1,
+        "avg_lead_time_days": 4.0
+      },
+      {
+        "name": "3107 - Shopping Centre",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 20000000,
+        "min_cost_cents": 20000000,
+        "avg_cost_cents": 20000000,
+        "max_cost_cents": 20000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3111 - Warehouse Stores",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3203 - Warehouse",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3302 - Dealership",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3306 - Paint Shop",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 500000,
+        "min_cost_cents": 500000,
+        "avg_cost_cents": 500000,
+        "max_cost_cents": 500000,
+        "issued_count": 1,
+        "avg_lead_time_days": 1.0
+      },
+      {
+        "name": "3401 - Bank",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 110000000,
+        "min_cost_cents": 110000000,
+        "avg_cost_cents": 110000000,
+        "max_cost_cents": 110000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3603 - Cafe",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 18690000,
+        "min_cost_cents": 18690000,
+        "avg_cost_cents": 18690000,
+        "max_cost_cents": 18690000,
+        "issued_count": 1,
+        "avg_lead_time_days": 8.0
+      },
+      {
+        "name": "3604 - Cafeteria",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 8500000,
+        "min_cost_cents": 8500000,
+        "avg_cost_cents": 8500000,
+        "max_cost_cents": 8500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3607 - Hotel/Motel",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Issued Permit",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 22707400,
+        "min_cost_cents": 22707400,
+        "avg_cost_cents": 22707400,
+        "max_cost_cents": 22707400,
+        "issued_count": 1,
+        "avg_lead_time_days": 0.0
+      },
+      {
+        "name": "3609 - Restaurant - Take-Out (No Seats)",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 50000000,
+        "min_cost_cents": 50000000,
+        "avg_cost_cents": 50000000,
+        "max_cost_cents": 50000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "3799 - Personal Service. Misc.",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1400000,
+        "min_cost_cents": 1400000,
+        "avg_cost_cents": 1400000,
+        "max_cost_cents": 1400000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "5114 - School, Other",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 4000000,
+        "min_cost_cents": 4000000,
+        "avg_cost_cents": 4000000,
+        "max_cost_cents": 4000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "5203 - Lab",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 3200000,
+        "min_cost_cents": 3200000,
+        "avg_cost_cents": 3200000,
+        "max_cost_cents": 3200000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "5299 - Medical Misc.",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1500000,
+        "min_cost_cents": 1500000,
+        "avg_cost_cents": 1500000,
+        "max_cost_cents": 1500000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "5302 - Senior Citizen Homes",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Hold - Pending Plans Review",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 1000000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 1000000,
+        "max_cost_cents": 1000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "6103 - Court",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Pending Plans Review Assignment",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 11000000000,
+        "min_cost_cents": 11000000000,
+        "avg_cost_cents": 11000000000,
+        "max_cost_cents": 11000000000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      }
+    ]
+  },
+  "quarantine": {
+    "total": 0,
+    "by_reason": [],
+    "records": []
+  }
+}

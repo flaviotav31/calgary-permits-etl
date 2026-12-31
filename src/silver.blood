@@ -1,0 +1,203 @@
+namespace calgary_permits_etl
+
+pub const QUARANTINE_DETAIL_MAX_BYTES: u64 = 120
+
+pub struct SilverResult {
+    pub raw_count: u64,
+    pub deduplicated_count: u64,
+    pub duplicate_count: u64,
+    pub valid: Vec<CleanPermit>,
+    pub quarantined: Vec<QuarantinedRecord>,
+}
+
+priv fn normalized_opt(opt: Option<str>) -> str {
+    match opt {
+        .Some(s) => normalize_text(s),
+        .None => "",
+    }
+}
+
+priv fn is_missing_key(s: str) -> bool {
+    s.is_empty() || std.text.eq_ignore_ascii_case(s, "N/A")
+}
+
+priv fn quarantine(permit_num: str, reason: QuarantineReason, detail: str) -> Result<CleanPermit, QuarantinedRecord> {
+    .Err(QuarantinedRecord {
+        permit_num: permit_num.clone(),
+        reason,
+        detail: truncate_preview(detail, QUARANTINE_DETAIL_MAX_BYTES),
+    })
+}
+
+/// Keeps the first occurrence of each normalized non-empty `permitnum`, using a keyed `SecureMap`.
+/// Rows missing `permitnum` are preserved so Silver validation quarantines them explicitly.
+pub fn deduplicate_raw(move raw_rows: Vec<RawPermit>, key: std.crypto.SipKey) -> Vec<RawPermit> {
+    let seen = std.SecureMap.with_key<str, bool>(key)
+    let out: Vec<RawPermit> = []
+    for row in move raw_rows {
+        let permit_key = normalized_opt(row.permitnum)
+        if permit_key.is_empty() {
+            out.push(move row)
+        } else if seen.index_of_str_opt(permit_key) is .None {
+            seen.insert(move permit_key, true)
+            out.push(move row)
+        }
+    }
+    out
+}
+
+/// Validates and normalizes one Bronze permit into a Silver `CleanPermit` or `QuarantinedRecord`.
+pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord> {
+    let permit_num = normalized_opt(row.permitnum)
+    if permit_num.is_empty() {
+        return quarantine("", .MissingPermitNum, "permitnum is missing or empty")
+    }
+    let status_current = normalized_opt(row.statuscurrent)
+    if status_current.is_empty() {
+        return quarantine(permit_num, .MissingStatus, "statuscurrent is missing or empty")
+    }
+    let applied_raw = normalized_opt(row.applieddate)
+    if applied_raw.is_empty() {
+        return quarantine(permit_num, .MissingAppliedDate, "applieddate is missing or empty")
+    }
+    let applied_date = parse_socrata_date(applied_raw) catch {
+        DomainError.InvalidDate => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+        DomainError.NegativeCost => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+        DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+        DomainError.MalformedNumber => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+        DomainError.Overflow => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+        DomainError.OutOfBoundsCoord => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
+    }
+    let applied_day = std.time.days_from_civil(applied_date)
+
+    let issued_raw = normalized_opt(row.issueddate)
+    let issued_day: Option<i64> = if issued_raw.is_empty() {
+        .None
+    } else {
+        let d = parse_socrata_date(issued_raw) catch {
+            DomainError.InvalidDate => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+            DomainError.NegativeCost => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+            DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+            DomainError.MalformedNumber => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+            DomainError.Overflow => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+            DomainError.OutOfBoundsCoord => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
+        }
+        let day = std.time.days_from_civil(d)
+        if day < applied_day {
+            return quarantine(permit_num, .IssuedBeforeApplied, "issueddate $issued_raw < applieddate $applied_raw")
+        }
+        .Some(day)
+    }
+
+    let completed_raw = normalized_opt(row.completeddate)
+    let completed_day: Option<i64> = if completed_raw.is_empty() {
+        .None
+    } else {
+        let d = parse_socrata_date(completed_raw) catch {
+            DomainError.InvalidDate => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+            DomainError.NegativeCost => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+            DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+            DomainError.MalformedNumber => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+            DomainError.Overflow => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+            DomainError.OutOfBoundsCoord => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
+        }
+        let day = std.time.days_from_civil(d)
+        if day < applied_day {
+            return quarantine(permit_num, .CompletedBeforeApplied, "completeddate $completed_raw < applieddate $applied_raw")
+        }
+        if issued_day is .Some(id) && day < id {
+            return quarantine(permit_num, .CompletedBeforeIssued, "completeddate $completed_raw < issueddate $issued_raw")
+        }
+        .Some(day)
+    }
+
+    let cost_raw = match row.estprojectcost {
+        .Some(s) => s.trim(),
+        .None => "",
+    }
+    let est_project_cost: Option<CadCents> = if cost_raw.is_empty() {
+        .None
+    } else {
+        let cents = parse_cad_cents(cost_raw) catch {
+            DomainError.NegativeCost => return quarantine(permit_num, .NegativeCost, "estprojectcost: $cost_raw"),
+            DomainError.InvalidDate => return quarantine(permit_num, .InvalidCost, "estprojectcost: $cost_raw"),
+            DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidCost, "estprojectcost: $cost_raw"),
+            DomainError.MalformedNumber => return quarantine(permit_num, .InvalidCost, "estprojectcost: $cost_raw"),
+            DomainError.Overflow => return quarantine(permit_num, .InvalidCost, "estprojectcost: $cost_raw"),
+            DomainError.OutOfBoundsCoord => return quarantine(permit_num, .InvalidCost, "estprojectcost: $cost_raw"),
+        }
+        .Some(cents)
+    }
+
+    let lat_raw = match row.latitude {
+        .Some(s) => s.trim(),
+        .None => "",
+    }
+    let lat_micro = parse_calgary_lat(lat_raw) catch {
+        DomainError.OutOfBoundsCoord => return quarantine(permit_num, .CoordinateOutOfCalgary, "latitude: $lat_raw"),
+        DomainError.InvalidDate => return quarantine(permit_num, .InvalidCoordinate, "latitude: $lat_raw"),
+        DomainError.NegativeCost => return quarantine(permit_num, .InvalidCoordinate, "latitude: $lat_raw"),
+        DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidCoordinate, "latitude: $lat_raw"),
+        DomainError.MalformedNumber => return quarantine(permit_num, .InvalidCoordinate, "latitude: $lat_raw"),
+        DomainError.Overflow => return quarantine(permit_num, .InvalidCoordinate, "latitude: $lat_raw"),
+    }
+
+    let lon_raw = match row.longitude {
+        .Some(s) => s.trim(),
+        .None => "",
+    }
+    let lon_micro = parse_calgary_lon(lon_raw) catch {
+        DomainError.OutOfBoundsCoord => return quarantine(permit_num, .CoordinateOutOfCalgary, "longitude: $lon_raw"),
+        DomainError.InvalidDate => return quarantine(permit_num, .InvalidCoordinate, "longitude: $lon_raw"),
+        DomainError.NegativeCost => return quarantine(permit_num, .InvalidCoordinate, "longitude: $lon_raw"),
+        DomainError.TooManyDecimals => return quarantine(permit_num, .InvalidCoordinate, "longitude: $lon_raw"),
+        DomainError.MalformedNumber => return quarantine(permit_num, .InvalidCoordinate, "longitude: $lon_raw"),
+        DomainError.Overflow => return quarantine(permit_num, .InvalidCoordinate, "longitude: $lon_raw"),
+    }
+
+    let community_name = normalized_opt(row.communityname)
+    if is_missing_key(community_name) {
+        return quarantine(permit_num, .MissingCommunity, "communityname missing or N/A")
+    }
+
+    let permit_class = normalized_opt(row.permitclass)
+    if is_missing_key(permit_class) {
+        return quarantine(permit_num, .MissingPermitClass, "permitclass missing or N/A")
+    }
+
+    .Ok(CleanPermit {
+        permit_num,
+        status_current,
+        applied_day,
+        issued_day,
+        completed_day,
+        permit_class,
+        community_name,
+        est_project_cost,
+        lat_micro,
+        lon_micro,
+    })
+}
+
+/// Runs deduplication followed by domain validation and quarantine reporting.
+pub fn process_silver(move raw_rows: Vec<RawPermit>, key: std.crypto.SipKey) -> SilverResult {
+    let raw_count = raw_rows.len()
+    let deduped = deduplicate_raw(move raw_rows, key)
+    let deduplicated_count = deduped.len()
+    let duplicate_count = raw_count - deduplicated_count
+    let valid: Vec<CleanPermit> = []
+    let quarantined: Vec<QuarantinedRecord> = []
+    for row in move deduped {
+        match validate_permit(row) {
+            .Ok(clean) => valid.push(move clean),
+            .Err(q) => quarantined.push(move q),
+        }
+    }
+    SilverResult {
+        raw_count,
+        deduplicated_count,
+        duplicate_count,
+        valid,
+        quarantined,
+    }
+}

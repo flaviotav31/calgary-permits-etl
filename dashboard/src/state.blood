@@ -1,0 +1,354 @@
+namespace calgary_dashboard
+
+@derive(Copy, Eq, Show)
+pub enum Lang {
+    En,
+    Pt,
+}
+
+@derive(Copy, Eq, Show)
+pub enum Tab {
+    Communities,
+    PermitClasses,
+    Quarantine,
+}
+
+@derive(Copy, Eq, Show)
+pub enum ChartMetric {
+    Volume,
+    TotalCost,
+}
+
+@derive(Copy, Eq, Show)
+pub enum SortColumn {
+    Volume,
+    TotalCost,
+    AvgLeadTime,
+}
+
+@derive(Copy, Eq, Show)
+pub enum SortDirection {
+    Desc,
+    Asc,
+}
+
+@derive(Eq, Show)
+pub enum LoadStatus {
+    Empty,
+    Ready,
+    Error { message: str },
+}
+
+@derive(Eq, Show)
+pub enum Msg {
+    LoadReportJson { raw: str },
+    LoadReportFailed { message: str },
+    SelectTab(Tab),
+    SetSearch(str),
+    ClearSearch,
+    SetChartMetric(ChartMetric),
+    ToggleSort(SortColumn),
+    SelectRow(str),
+    ClearSelection,
+    SetLang(Lang),
+}
+
+@derive(Eq, Show)
+pub struct ChartBar {
+    pub label: str,
+    pub value_label: str,
+    pub ratio: f32,
+    pub permits: u64,
+    pub total_cost_cents: i64,
+}
+
+pub struct State {
+    pub lang: Lang = .En,
+    pub status: LoadStatus = .Empty,
+    pub last_report_error: Option<ReportError> = .None,
+    pub report: Option<PipelineReport> = .None,
+    pub active_tab: Tab = .Communities,
+    pub search: str = "",
+    pub chart_metric: ChartMetric = .Volume,
+    pub sort_column: SortColumn = .Volume,
+    pub sort_direction: SortDirection = .Desc,
+    pub selected_group: Option<str> = .None,
+}
+
+pub fn State.new() -> State {
+    State {}
+}
+
+/// Allocation-free ASCII case-insensitive substring check.
+pub fn contains_ascii_ci(haystack: str, needle: str) -> bool {
+    let hb: [u8] = haystack
+    let nb: [u8] = needle
+    let nlen = nb.len()
+    if nlen == 0 {
+        return true
+    }
+    let hlen = hb.len()
+    if nlen > hlen {
+        return false
+    }
+    let limit = hlen - nlen + 1
+    for i in 0..limit {
+        let matched = for j in 0..nlen {
+            if std.text.ascii_lower(hb[i + j]) != std.text.ascii_lower(nb[j]) {
+                break false
+            }
+        } else {
+            true
+        }
+        if matched {
+            return true
+        }
+    }
+    false
+}
+
+priv fn clone_group(g: GroupAggregate) -> GroupAggregate {
+    let by_status: Vec<StatusCount> = Vec.with_capacity<StatusCount>(g.by_status.len())
+    for s in g.by_status {
+        by_status.push(StatusCount {
+            status: s.status.clone(),
+            count: s.count,
+        })
+    }
+    GroupAggregate {
+        name: g.name.clone(),
+        total_permits: g.total_permits,
+        by_status,
+        cost_populated_count: g.cost_populated_count,
+        total_cost_cents: g.total_cost_cents,
+        min_cost_cents: g.min_cost_cents,
+        avg_cost_cents: g.avg_cost_cents,
+        max_cost_cents: g.max_cost_cents,
+        issued_count: g.issued_count,
+        avg_lead_time_days: g.avg_lead_time_days,
+    }
+}
+
+priv fn cmp_f64_order(a: f64, b: f64) -> std.Ordering {
+    if a < b {
+        .Less
+    } else if a > b {
+        .Greater
+    } else {
+        .Equal
+    }
+}
+
+priv fn cmp_opt_lead(a: Option<f64>, b: Option<f64>, dir: SortDirection) -> std.Ordering {
+    match (a, b) {
+        (.None, .None) => .Equal,
+        (.None, .Some(_)) => .Greater,
+        (.Some(_), .None) => .Less,
+        (.Some(av), .Some(bv)) => match dir {
+            .Asc => cmp_f64_order(av, bv),
+            .Desc => cmp_f64_order(bv, av),
+        },
+    }
+}
+
+priv fn cmp_groups(a: GroupAggregate, b: GroupAggregate, col: SortColumn, dir: SortDirection) -> std.Ordering {
+    let primary: std.Ordering = match col {
+        .Volume => match dir {
+            .Asc => std.Ord.cmp(a.total_permits, b.total_permits),
+            .Desc => std.Ord.cmp(b.total_permits, a.total_permits),
+        },
+        .TotalCost => match dir {
+            .Asc => std.Ord.cmp(a.total_cost_cents, b.total_cost_cents),
+            .Desc => std.Ord.cmp(b.total_cost_cents, a.total_cost_cents),
+        },
+        .AvgLeadTime => cmp_opt_lead(a.avg_lead_time_days, b.avg_lead_time_days, dir),
+    }
+    primary.then(std.Ord.cmp(a.name, b.name))
+}
+
+/// Returns filtered and deterministically sorted groups for the active tab.
+pub fn visible_groups(s: State) -> Vec<GroupAggregate> {
+    let out: Vec<GroupAggregate> = []
+    let .Some(report) = s.report else { return out }
+    let needle = s.search.trim()
+    let source: [GroupAggregate] = match s.active_tab {
+        .Communities => report.gold.by_community,
+        .PermitClasses => report.gold.by_permit_class,
+        .Quarantine => return out,
+    }
+    for g in source {
+        if needle.is_empty() || contains_ascii_ci(g.name, needle) {
+            out.push(clone_group(g))
+        }
+    }
+    let col = s.sort_column
+    let dir = s.sort_direction
+    out.sort_by(|a, b| cmp_groups(a, b, col, dir))
+    out
+}
+
+/// Returns quarantine entries matching the search term across permit number, reason, and detail.
+pub fn visible_quarantine_records(s: State) -> Vec<QuarantineEntry> {
+    let out: Vec<QuarantineEntry> = []
+    let .Some(report) = s.report else { return out }
+    let needle = s.search.trim()
+    for rec in report.quarantine.records {
+        if needle.is_empty()
+            || contains_ascii_ci(rec.permit_num, needle)
+            || contains_ascii_ci(rec.reason, needle)
+            || contains_ascii_ci(rec.detail, needle)
+        {
+            out.push(QuarantineEntry {
+                permit_num: rec.permit_num.clone(),
+                reason: rec.reason.clone(),
+                detail: rec.detail.clone(),
+            })
+        }
+    }
+    out
+}
+
+/// Builds Top-N descending bars for the selected chart metric with direct value labels.
+pub fn top_chart_bars(groups: [GroupAggregate], metric: ChartMetric, max_bars: u64) -> Vec<ChartBar> {
+    let out: Vec<ChartBar> = []
+    if groups.is_empty() || max_bars == 0 {
+        return out
+    }
+    let ranked: Vec<GroupAggregate> = Vec.with_capacity<GroupAggregate>(groups.len())
+    for g in groups {
+        ranked.push(clone_group(g))
+    }
+    ranked.sort_by(|a, b| {
+        let primary = match metric {
+            .Volume => std.Ord.cmp(b.total_permits, a.total_permits),
+            .TotalCost => std.Ord.cmp(b.total_cost_cents, a.total_cost_cents),
+        }
+        primary.then(std.Ord.cmp(a.name, b.name))
+    })
+    let limit = if ranked.len() > max_bars { max_bars } else { ranked.len() }
+    let max_vol = ranked[0].total_permits
+    let max_cost = ranked[0].total_cost_cents
+    for i in 0..limit {
+        let g = ranked[i]
+        let ratio: f32 = match metric {
+            .Volume => {
+                if max_vol == 0 { 0.0 } else { (g.total_permits.to_f64() / max_vol.to_f64()).to_f32() }
+            },
+            .TotalCost => {
+                if max_cost <= 0 { 0.0 } else { (g.total_cost_cents.to_f64() / max_cost.to_f64()).to_f32() }
+            },
+        }
+        let value_label = match metric {
+            .Volume => format_u64_grouped(g.total_permits),
+            .TotalCost => format_cad_compact(g.total_cost_cents),
+        }
+        out.push(ChartBar {
+            label: g.name.clone(),
+            value_label,
+            ratio,
+            permits: g.total_permits,
+            total_cost_cents: g.total_cost_cents,
+        })
+    }
+    out
+}
+
+pub fn selected_group_detail(s: State) -> Option<GroupAggregate> {
+    let .Some(target) = s.selected_group else { return .None }
+    let groups = visible_groups(s)
+    for g in groups {
+        if g.name == target {
+            return .Some(clone_group(g))
+        }
+    }
+    .None
+}
+
+priv fn reconcile_selection(mut s: State) {
+    let groups = visible_groups(s)
+    if groups.is_empty() {
+        s.selected_group = .None
+        return
+    }
+    if s.selected_group is .Some(current) {
+        for g in groups {
+            if g.name == current {
+                return
+            }
+        }
+    }
+    s.selected_group = .Some(groups[0].name.clone())
+}
+
+/// Applies one dashboard message to `s` and keeps selection consistent with visible rows.
+pub fn update(mut s: State, move msg: Msg) {
+    match move msg {
+        .LoadReportJson { raw } => {
+            let parsed = parse_report_json(raw) catch {
+                err => {
+                    s.report = .None
+                    s.selected_group = .None
+                    let message = err.describe_in(s.lang)
+                    s.last_report_error = .Some(move err)
+                    s.status = .Error { message }
+                    return
+                },
+            }
+            s.last_report_error = .None
+            s.report = .Some(move parsed)
+            s.status = .Ready
+            reconcile_selection(mut s)
+        },
+        .LoadReportFailed { message } => {
+            let clean = sanitize_text(message)
+            let fallback = match s.lang {
+                .En => "Failed to load report.",
+                .Pt => "Falha ao carregar relatório.",
+            }
+            let msg_text = if clean.is_empty() { fallback } else { clean }
+            s.last_report_error = .None
+            s.report = .None
+            s.selected_group = .None
+            s.status = .Error { message: msg_text }
+        },
+        .SelectTab(tab) => {
+            s.active_tab = tab
+            reconcile_selection(mut s)
+        },
+        .SetSearch(text) => {
+            s.search = sanitize_text(text)
+            reconcile_selection(mut s)
+        },
+        .ClearSearch => {
+            s.search = ""
+            reconcile_selection(mut s)
+        },
+        .SetChartMetric(metric) => {
+            s.chart_metric = metric
+        },
+        .ToggleSort(col) => {
+            if s.sort_column == col {
+                s.sort_direction = match s.sort_direction {
+                    .Desc => .Asc,
+                    .Asc => .Desc,
+                }
+            } else {
+                s.sort_column = col
+                s.sort_direction = .Desc
+            }
+            reconcile_selection(mut s)
+        },
+        .SelectRow(name) => {
+            s.selected_group = .Some(sanitize_text(name))
+        },
+        .ClearSelection => {
+            s.selected_group = .None
+        },
+        .SetLang(lang) => {
+            s.lang = lang
+            if s.last_report_error is .Some(err) {
+                s.status = .Error { message: err.describe_in(lang) }
+            }
+        },
+    }
+}

@@ -1,0 +1,144 @@
+namespace calgary_permits_etl
+
+priv layer FixturePermitApi(body: str): PermitApi {
+    let calls: std.sync.Shared<std.sync.Mutex<u64>> = std.sync.Shared.new_mutex<u64>(0)
+    fn fetch_page(_url: str) -> str fails { IngestError } {
+        let idx: u64 = 0
+        std.sync.Shared.with_mutex<u64, ()>(calls) { mut c =>
+            idx = c
+            c += 1
+        }
+        if idx == 0 { body.clone() } else { "[]" }
+    }
+}
+
+test "end-to-end offline pipeline decodes real fixture writes atomic JSON and renders clean table" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sys.Fs.make_dir_all("/out")?
+        let code = run_with_args([
+            "--since", "2026-12-01",
+            "--limit", "50",
+            "--pages", "2",
+            "--out", "/out/report.json",
+        ])
+        assert code == 0
+
+        let raw_json = std.sys.Fs.read_text("/out/report.json")?
+        let report = std.json.decode<PipelineReport>(raw_json)?
+
+        assert report.meta.schema_version == 1
+        assert report.meta.generated_at == "1970-01-01T00:00:00Z"
+        assert report.meta.since == .Some("2026-12-01")
+        assert report.meta.limit == 50
+        assert report.meta.pages_requested == 2
+        assert report.meta.pages_fetched == 1
+
+        assert report.counts == PipelineCounts {
+            raw_fetched: 7,
+            deduplicated: 7,
+            duplicates_removed: 0,
+            valid: 4,
+            quarantined: 3,
+        }
+
+        assert report.gold.total_valid_permits == 4
+        assert report.gold.total_cost_populated == 3
+        assert report.gold.total_cost_cents == 7_386_552
+        assert report.gold.total_issued_permits == 2
+        assert report.gold.avg_lead_time_days == .Some(3.5)
+
+        assert report.quarantine.total == 3
+        assert report.quarantine.by_reason.len() == 3
+        assert report.quarantine.by_reason[0] == QuarantineReasonCount { reason: "coordinate_out_of_calgary", count: 1 }
+        assert report.quarantine.by_reason[1] == QuarantineReasonCount { reason: "issued_before_applied", count: 1 }
+        assert report.quarantine.by_reason[2] == QuarantineReasonCount { reason: "negative_cost", count: 1 }
+
+        let stdout = std.sys.Stdio.Capture.stdout_text()?
+        assert stdout.contains("schema v1")
+        assert stdout.contains("73865.52")
+        assert stdout.contains("MAYLAND")
+        assert stdout.contains("LEGACY")
+        assert stdout.contains("WALDEN")
+        assert stdout.contains("negative_cost")
+        let sbytes: [u8] = stdout
+        for b in sbytes {
+            assert b != 27u8
+        }
+    }
+}
+
+test "write_report_atomic failure on SimFs preserves previous report file" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    let raw_rows: Vec<RawPermit> = std.json.decode<Vec<RawPermit>>(fixture_json)?
+    let cfg = RunConfig {
+        since: .None,
+        limit: PageLimit(50),
+        pages: PageCount(1),
+        out: .Some("/report.json"),
+        base_url: DEFAULT_BASE_URL,
+        transport: Transport.Curl,
+    }
+
+    provide { std.sim.SimDisk, std.sys.SimFs, std.sys.Clock.Fixed, std.sys.Random.Fixed } {
+        let key = std.crypto.SipKey.random()?
+        let silver = process_silver(move raw_rows, key)
+        let gold = aggregate_gold(silver.valid, key)?
+        let report = build_report(cfg, 1, silver, move gold)
+        let previous = "{\"previous\":\"intact\"}\n"
+        std.sys.write_text("/report.json", previous)?
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 32 })
+        let failed = try {
+            write_report_atomic("/report.json", report)?
+            false
+        } catch {
+            std.sys.IoError { .. } => true,
+        }
+        assert failed
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+        assert std.sys.Fs.read_text("/report.json")? == previous
+    }
+}
+
+test "run_with_args propagates SimFs disk error as exit code 1" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sim.SimDisk,
+        std.sys.SimFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 1, space: 0 })
+        let code = run_with_args(["--out", "/report.json"])
+        assert code == 1
+        let err_out = std.sys.Stdio.Capture.stderr_text()?
+        assert err_out.contains("disk") || err_out.contains("i/o") || err_out.contains("I/O") || err_out.contains("io") || err_out.contains("report.json")
+    }
+}
+
+test "run_with_args without --out writes no file to MemFs" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        let code = run_with_args([])
+        assert code == 0
+        assert !std.sys.Fs.exists("/report.json")?
+        let stdout = std.sys.Stdio.Capture.stdout_text()?
+        assert stdout.contains("Calgary Building Permits ETL (schema v1)")
+    }
+}

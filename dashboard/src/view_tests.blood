@@ -1,0 +1,101 @@
+namespace calgary_dashboard
+
+priv fn render_surface_text(mut model: State, width: f32, height: f32) -> str fails { std.Malformed } {
+    let surf = ui.web.Surface.open<Msg>(width, height, true)
+    let hdr = surf.step_with(mut model, 1_000_000u64, 0u32, 0u32, 0, 0, draw, on)
+    assert hdr.quads > 0
+    assert hdr.runs > 0
+    let buf = Vec.filled<u8>(hdr.text_bytes.to_u64(), 0u8)
+    let copied = surf.copy_text(mut buf.items.slice_mut(0, hdr.text_bytes.to_u64()))
+    assert copied == hdr.text_bytes
+    std.text.from_utf8_slice(buf.view_of())?
+}
+
+test "desktop 1280x800 renders empty state cleanly in English default and Portuguese" {
+    let model = State.new()
+    let en_text = render_surface_text(mut model, 1280.0, 800.0)?
+    assert en_text.contains("Building Permits — Calgary")
+    assert en_text.contains("No report loaded")
+
+    update(mut model, .SetLang(.Pt))
+    let pt_text = render_surface_text(mut model, 1280.0, 800.0)?
+    assert pt_text.contains("Alvarás de Construção — Calgary")
+    assert pt_text.contains("Nenhum relatório carregado")
+}
+
+test "desktop 1280x800 renders KPIs UTC metadata ranking table and exact CAD detail in EN and PT" {
+    let model = State.new()
+    update(mut model, .LoadReportJson { raw: sample_live_report_json() })
+    let en_text = render_surface_text(mut model, 1280.0, 800.0)?
+    assert en_text.contains("1,500")
+    assert en_text.contains("CAD 625.5M")
+    assert en_text.contains("2026-12-31 05:55 UTC")
+    assert en_text.contains("LIVINGSTON")
+    assert en_text.contains("CAD 13,954,524.46")
+    assert en_text.contains("Top 10 Ranking")
+    assert en_text.contains("Status breakdown")
+
+    update(mut model, .SetLang(.Pt))
+    let pt_text = render_surface_text(mut model, 1280.0, 800.0)?
+    assert pt_text.contains("Ranking Top 10")
+    assert pt_text.contains("Distribuição por status")
+    assert pt_text.contains("Comunidades")
+    assert pt_text.contains("Tempo médio")
+}
+
+test "mobile 390x844 renders EN and PT with detail panel directly under Top 10" {
+    let model = State.new()
+    update(mut model, .LoadReportJson { raw: sample_live_report_json() })
+    let en_text = render_surface_text(mut model, 390.0, 844.0)?
+    assert en_text.contains("1,500")
+    assert en_text.contains("CAD 625.5M")
+    assert en_text.contains("Communities")
+    assert en_text.contains("Permit Classes")
+    assert en_text.contains("Quarantine")
+    assert en_text.contains("CAD 14.0M")
+    assert en_text.contains("LIVINGSTON")
+    assert en_text.contains("CAD 13,954,524.46")
+    let en_rank = en_text.find("Top 10 Ranking")?
+    let en_detail = en_text.find("Status breakdown")?
+    let en_table = en_text.find("Vol. (desc)")?
+    assert en_rank < en_detail
+    assert en_detail < en_table
+
+    update(mut model, .SetLang(.Pt))
+    let pt_text = render_surface_text(mut model, 390.0, 844.0)?
+    assert pt_text.contains("Comunidades")
+    assert pt_text.contains("Classes de Alvará")
+    assert pt_text.contains("Quarentena")
+    let pt_rank = pt_text.find("Ranking Top 10")?
+    let pt_detail = pt_text.find("Distribuição por status")?
+    let pt_table = pt_text.find("Vol. (desc)")?
+    assert pt_rank < pt_detail
+    assert pt_detail < pt_table
+}
+
+test "desktop and mobile render quarantine tab and error callout cleanly in EN and PT" {
+    let q_model = State.new()
+    update(mut q_model, .LoadReportJson { raw: sample_quarantine_report_json() })
+    update(mut q_model, .SelectTab(.Quarantine))
+    let q_en = render_surface_text(mut q_model, 1280.0, 800.0)?
+    assert q_en.contains("Quarantine reasons")
+    assert q_en.contains("negative_cost")
+    assert q_en.contains("BP-101")
+
+    update(mut q_model, .SetLang(.Pt))
+    let q_pt_mob = render_surface_text(mut q_model, 390.0, 844.0)?
+    assert q_pt_mob.contains("Motivos de quarentena")
+    assert q_pt_mob.contains("negative_cost")
+    assert q_pt_mob.contains("BP-101")
+
+    let err_model = State.new()
+    update(mut err_model, .LoadReportJson { raw: "{broken" })
+    let err_en = render_surface_text(mut err_model, 1280.0, 800.0)?
+    assert err_en.contains("Failed to load report")
+    assert err_en.contains("Invalid JSON")
+
+    update(mut err_model, .SetLang(.Pt))
+    let err_pt = render_surface_text(mut err_model, 1280.0, 800.0)?
+    assert err_pt.contains("Erro ao carregar relatório")
+    assert err_pt.contains("JSON inválido")
+}

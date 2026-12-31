@@ -1,0 +1,392 @@
+namespace calgary_dashboard
+
+pub const EXPECTED_SCHEMA_VERSION: u64 = 1
+pub const MAX_REPORT_JSON_BYTES: u64 = 16_777_216
+pub const REPORT_ERROR_PREVIEW_MAX_BYTES: u64 = 180
+pub const MAX_LEAD_TIME_DAYS: f64 = 1_000_000.0
+pub const MAX_GROUPS_PER_DIMENSION: u64 = 5_000
+pub const MAX_STATUSES_PER_GROUP: u64 = 500
+pub const MAX_QUARANTINE_RECORDS: u64 = 10_000
+
+@derive(Eq, Show, std.Json)
+pub struct ReportMeta {
+    pub schema_version: u64,
+    pub generated_at: str,
+    pub base_url: str,
+    pub transport: str,
+    pub since: Option<str> = .None,
+    pub limit: u64,
+    pub pages_requested: u64,
+    pub pages_fetched: u64,
+}
+
+@derive(Copy, Eq, Show, std.Json)
+pub struct PipelineCounts {
+    pub raw_fetched: u64,
+    pub deduplicated: u64,
+    pub duplicates_removed: u64,
+    pub valid: u64,
+    pub quarantined: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct StatusCount {
+    pub status: str,
+    pub count: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct GroupAggregate {
+    pub name: str,
+    pub total_permits: u64,
+    pub by_status: Vec<StatusCount>,
+    pub cost_populated_count: u64,
+    pub total_cost_cents: i64,
+    pub min_cost_cents: Option<i64> = .None,
+    pub avg_cost_cents: Option<i64> = .None,
+    pub max_cost_cents: Option<i64> = .None,
+    pub issued_count: u64,
+    pub avg_lead_time_days: Option<f64> = .None,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct GoldSummary {
+    pub total_valid_permits: u64,
+    pub total_cost_populated: u64,
+    pub total_cost_cents: i64,
+    pub min_cost_cents: Option<i64> = .None,
+    pub avg_cost_cents: Option<i64> = .None,
+    pub max_cost_cents: Option<i64> = .None,
+    pub total_issued_permits: u64,
+    pub avg_lead_time_days: Option<f64> = .None,
+    pub by_community: Vec<GroupAggregate>,
+    pub by_permit_class: Vec<GroupAggregate>,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineReasonCount {
+    pub reason: str,
+    pub count: u64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineEntry {
+    pub permit_num: str,
+    pub reason: str,
+    pub detail: str,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct QuarantineSummary {
+    pub total: u64,
+    pub by_reason: Vec<QuarantineReasonCount>,
+    pub records: Vec<QuarantineEntry>,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct PipelineReport {
+    pub meta: ReportMeta,
+    pub counts: PipelineCounts,
+    pub gold: GoldSummary,
+    pub quarantine: QuarantineSummary,
+}
+
+@derive(Eq, Show)
+pub enum ReportError {
+    EmptyPayload,
+    PayloadTooLarge { bytes: u64, limit: u64 },
+    InvalidUtf8,
+    InvalidJson { detail: str },
+    UnsupportedSchemaVersion { found: u64, expected: u64 },
+    InvalidMetric { detail: str },
+    CardinalityLimitExceeded { field: str, count: u64, limit: u64 },
+}
+
+pub fn ReportError.describe_in(e: ReportError, lang: Lang) -> str {
+    match lang {
+        .En => match e {
+            .EmptyPayload => "Empty JSON file. Generate a report with the CLI and try again.",
+            .PayloadTooLarge { bytes, limit } => "Report exceeds the allowed limit ($bytes > $limit bytes).",
+            .InvalidUtf8 => "File is not valid UTF-8. Check the JSON encoding.",
+            .InvalidJson { detail } => "Invalid JSON: $detail",
+            .UnsupportedSchemaVersion { found, expected } => "Unsupported schema version (found: $found, expected: $expected).",
+            .InvalidMetric { detail } => "Invalid report metric: $detail",
+            .CardinalityLimitExceeded { field, count, limit } => "Cardinality limit exceeded in $field ($count > $limit).",
+        },
+        .Pt => match e {
+            .EmptyPayload => "Arquivo JSON vazio. Gere um relatório com a CLI e tente novamente.",
+            .PayloadTooLarge { bytes, limit } => "Relatório excede o limite permitido ($bytes > $limit bytes).",
+            .InvalidUtf8 => "Arquivo não está em UTF-8 válido. Verifique a codificação do JSON.",
+            .InvalidJson { detail } => "JSON inválido: $detail",
+            .UnsupportedSchemaVersion { found, expected } => "Versão de schema não suportada (encontrada: $found, esperada: $expected).",
+            .InvalidMetric { detail } => "Métrica inválida no relatório: $detail",
+            .CardinalityLimitExceeded { field, count, limit } => "Limite de cardinalidade excedido em $field ($count > $limit).",
+        },
+    }
+}
+
+priv fn is_ascii_ws(b: u8) -> bool {
+    b == 32u8 || b == 9u8 || b == 13u8 || b == 10u8
+}
+
+/// Trims ASCII whitespace, collapses runs to one space, and strips ASCII control bytes.
+pub fn sanitize_text(raw: str) -> str {
+    let bytes: [u8] = raw
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    let pending_space = false
+    let started = false
+    for b in bytes {
+        if is_ascii_ws(b) {
+            if started {
+                pending_space = true
+            }
+        } else if b >= 32u8 && b != 127u8 {
+            if pending_space {
+                out.push_byte(32u8)
+                pending_space = false
+            }
+            out.push_byte(b)
+            started = true
+        }
+    }
+    out.to_str() ?? ""
+}
+
+priv fn truncate_error_preview(raw: str) -> str {
+    let clean = sanitize_text(raw)
+    if clean.len() <= REPORT_ERROR_PREVIEW_MAX_BYTES {
+        return clean
+    }
+    let cut = clean.floor_char_boundary(REPORT_ERROR_PREVIEW_MAX_BYTES)
+    "${clean[0..cut]}..."
+}
+
+priv fn validate_metric_set(
+    scope: str,
+    cost_populated: u64,
+    total_cost: i64,
+    min_cost: Option<i64>,
+    avg_cost: Option<i64>,
+    max_cost: Option<i64>,
+    issued_count: u64,
+    avg_lead: Option<f64>,
+) fails { ReportError } {
+    if total_cost < 0 {
+        fail .InvalidMetric { detail: "$scope: negative total_cost_cents" }
+    }
+    if min_cost is .Some(v) && v < 0 {
+        fail .InvalidMetric { detail: "$scope: negative min_cost_cents" }
+    }
+    if avg_cost is .Some(v) && v < 0 {
+        fail .InvalidMetric { detail: "$scope: negative avg_cost_cents" }
+    }
+    if max_cost is .Some(v) && v < 0 {
+        fail .InvalidMetric { detail: "$scope: negative max_cost_cents" }
+    }
+    if cost_populated == 0 {
+        if total_cost != 0 || min_cost is .Some(_) || avg_cost is .Some(_) || max_cost is .Some(_) {
+            fail .InvalidMetric { detail: "$scope: cost_populated_count == 0 requires null metrics and sum 0" }
+        }
+    }
+    if issued_count == 0 && avg_lead is .Some(_) {
+        fail .InvalidMetric { detail: "$scope: issued_count == 0 requires null avg_lead_time_days" }
+    }
+    if avg_lead is .Some(d) {
+        if std.f64.is_nan(d) || d < 0.0 || d >= MAX_LEAD_TIME_DAYS {
+            fail .InvalidMetric { detail: "$scope: avg_lead_time_days out of valid range" }
+        }
+    }
+}
+
+priv fn sanitize_group(g: GroupAggregate) -> GroupAggregate {
+    let by_status: Vec<StatusCount> = Vec.with_capacity<StatusCount>(g.by_status.len())
+    for s in g.by_status {
+        by_status.push(StatusCount {
+            status: sanitize_text(s.status),
+            count: s.count,
+        })
+    }
+    GroupAggregate {
+        name: sanitize_text(g.name),
+        total_permits: g.total_permits,
+        by_status,
+        cost_populated_count: g.cost_populated_count,
+        total_cost_cents: g.total_cost_cents,
+        min_cost_cents: g.min_cost_cents,
+        avg_cost_cents: g.avg_cost_cents,
+        max_cost_cents: g.max_cost_cents,
+        issued_count: g.issued_count,
+        avg_lead_time_days: g.avg_lead_time_days,
+    }
+}
+
+priv fn sanitize_report(r: PipelineReport) -> PipelineReport {
+    let since_opt: Option<str> = match r.meta.since {
+        .Some(s) => {
+            let clean = sanitize_text(s)
+            if clean.is_empty() { .None } else { .Some(clean) }
+        },
+        .None => .None,
+    }
+    let meta = ReportMeta {
+        schema_version: r.meta.schema_version,
+        generated_at: sanitize_text(r.meta.generated_at),
+        base_url: sanitize_text(r.meta.base_url),
+        transport: sanitize_text(r.meta.transport),
+        since: since_opt,
+        limit: r.meta.limit,
+        pages_requested: r.meta.pages_requested,
+        pages_fetched: r.meta.pages_fetched,
+    }
+    let by_community: Vec<GroupAggregate> = Vec.with_capacity<GroupAggregate>(r.gold.by_community.len())
+    for g in r.gold.by_community {
+        by_community.push(sanitize_group(g))
+    }
+    let by_permit_class: Vec<GroupAggregate> = Vec.with_capacity<GroupAggregate>(r.gold.by_permit_class.len())
+    for g in r.gold.by_permit_class {
+        by_permit_class.push(sanitize_group(g))
+    }
+    let gold = GoldSummary {
+        total_valid_permits: r.gold.total_valid_permits,
+        total_cost_populated: r.gold.total_cost_populated,
+        total_cost_cents: r.gold.total_cost_cents,
+        min_cost_cents: r.gold.min_cost_cents,
+        avg_cost_cents: r.gold.avg_cost_cents,
+        max_cost_cents: r.gold.max_cost_cents,
+        total_issued_permits: r.gold.total_issued_permits,
+        avg_lead_time_days: r.gold.avg_lead_time_days,
+        by_community,
+        by_permit_class,
+    }
+    let by_reason: Vec<QuarantineReasonCount> = Vec.with_capacity<QuarantineReasonCount>(r.quarantine.by_reason.len())
+    for rc in r.quarantine.by_reason {
+        by_reason.push(QuarantineReasonCount {
+            reason: sanitize_text(rc.reason),
+            count: rc.count,
+        })
+    }
+    let records: Vec<QuarantineEntry> = Vec.with_capacity<QuarantineEntry>(r.quarantine.records.len())
+    for rec in r.quarantine.records {
+        records.push(QuarantineEntry {
+            permit_num: sanitize_text(rec.permit_num),
+            reason: sanitize_text(rec.reason),
+            detail: sanitize_text(rec.detail),
+        })
+    }
+    let quarantine = QuarantineSummary {
+        total: r.quarantine.total,
+        by_reason,
+        records,
+    }
+    PipelineReport { meta, counts: r.counts, gold, quarantine }
+}
+
+/// Decodes, validates, and sanitizes a `PipelineReport` JSON string (enforcing schema v1 and 16 MiB cap).
+pub fn parse_report_json(raw: str) -> PipelineReport fails { ReportError } {
+    if raw.len() > MAX_REPORT_JSON_BYTES {
+        fail .PayloadTooLarge { bytes: raw.len(), limit: MAX_REPORT_JSON_BYTES }
+    }
+    if raw.trim().is_empty() {
+        fail .EmptyPayload
+    }
+    let decoded = std.json.decode<PipelineReport>(raw) catch {
+        err => fail .InvalidJson { detail: truncate_error_preview(err.format()) },
+    }
+    if decoded.meta.schema_version != EXPECTED_SCHEMA_VERSION {
+        fail .UnsupportedSchemaVersion {
+            found: decoded.meta.schema_version,
+            expected: EXPECTED_SCHEMA_VERSION,
+        }
+    }
+    if decoded.gold.by_community.len() > MAX_GROUPS_PER_DIMENSION {
+        fail .CardinalityLimitExceeded {
+            field: "by_community",
+            count: decoded.gold.by_community.len(),
+            limit: MAX_GROUPS_PER_DIMENSION,
+        }
+    }
+    if decoded.gold.by_permit_class.len() > MAX_GROUPS_PER_DIMENSION {
+        fail .CardinalityLimitExceeded {
+            field: "by_permit_class",
+            count: decoded.gold.by_permit_class.len(),
+            limit: MAX_GROUPS_PER_DIMENSION,
+        }
+    }
+    if decoded.quarantine.by_reason.len() > MAX_STATUSES_PER_GROUP {
+        fail .CardinalityLimitExceeded {
+            field: "quarantine.by_reason",
+            count: decoded.quarantine.by_reason.len(),
+            limit: MAX_STATUSES_PER_GROUP,
+        }
+    }
+    if decoded.quarantine.records.len() > MAX_QUARANTINE_RECORDS {
+        fail .CardinalityLimitExceeded {
+            field: "quarantine.records",
+            count: decoded.quarantine.records.len(),
+            limit: MAX_QUARANTINE_RECORDS,
+        }
+    }
+    validate_metric_set(
+        "gold",
+        decoded.gold.total_cost_populated,
+        decoded.gold.total_cost_cents,
+        decoded.gold.min_cost_cents,
+        decoded.gold.avg_cost_cents,
+        decoded.gold.max_cost_cents,
+        decoded.gold.total_issued_permits,
+        decoded.gold.avg_lead_time_days,
+    )?
+    for g in decoded.gold.by_community {
+        if g.by_status.len() > MAX_STATUSES_PER_GROUP {
+            fail .CardinalityLimitExceeded {
+                field: "by_status",
+                count: g.by_status.len(),
+                limit: MAX_STATUSES_PER_GROUP,
+            }
+        }
+        validate_metric_set(
+            "by_community",
+            g.cost_populated_count,
+            g.total_cost_cents,
+            g.min_cost_cents,
+            g.avg_cost_cents,
+            g.max_cost_cents,
+            g.issued_count,
+            g.avg_lead_time_days,
+        )?
+    }
+    for g in decoded.gold.by_permit_class {
+        if g.by_status.len() > MAX_STATUSES_PER_GROUP {
+            fail .CardinalityLimitExceeded {
+                field: "by_status",
+                count: g.by_status.len(),
+                limit: MAX_STATUSES_PER_GROUP,
+            }
+        }
+        validate_metric_set(
+            "by_permit_class",
+            g.cost_populated_count,
+            g.total_cost_cents,
+            g.min_cost_cents,
+            g.avg_cost_cents,
+            g.max_cost_cents,
+            g.issued_count,
+            g.avg_lead_time_days,
+        )?
+    }
+    sanitize_report(decoded)
+}
+
+/// Validates byte cap and UTF-8 encoding before calling `parse_report_json`.
+pub fn parse_report_bytes(bytes: [u8]) -> PipelineReport fails { ReportError } {
+    if bytes.len() == 0 {
+        fail .EmptyPayload
+    }
+    if bytes.len() > MAX_REPORT_JSON_BYTES {
+        fail .PayloadTooLarge { bytes: bytes.len(), limit: MAX_REPORT_JSON_BYTES }
+    }
+    let text = std.text.from_utf8_slice(bytes) catch {
+        std.Malformed { .. } => fail .InvalidUtf8,
+    }
+    parse_report_json(text)?
+}

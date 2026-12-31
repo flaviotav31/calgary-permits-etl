@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive Dashboard — Calgary Building Permits (Wasm)</title>
+<style>
+  * { box-sizing: border-box }
+  :root {
+    color-scheme: light;
+    font: 500 14px/1.45 system-ui, -apple-system, sans-serif;
+    color: #0F172A;
+    background: #F8FAFC;
+  }
+  ::selection { background: #E0F2FE; color: #0F172A }
+  html, body { height: 100%; margin: 0; background: #F8FAFC; color: #0F172A }
+  .shell {
+    max-width: 1320px; height: 100dvh; margin: 0 auto; padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+    flex: 0 0 auto;
+  }
+  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .btn {
+    appearance: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+    font: 600 13px/1 system-ui, -apple-system, sans-serif; padding: 8px 12px; border-radius: 6px;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+  }
+  .btn:hover { background: #F1F5F9 }
+  .btn:focus-visible { outline: 2px solid #0369A1; outline-offset: 2px }
+  .btn-primary { border-color: #0369A1; background: #0369A1; color: #FFFFFF }
+  .btn-primary:hover { background: #075985 }
+  .btn-link { border-color: transparent; background: transparent; color: #0369A1; padding-inline: 6px }
+  .btn-link:hover { background: #E0F2FE; color: #075985 }
+  .lang-switch {
+    display: inline-flex; padding: 2px; gap: 2px;
+    background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px;
+  }
+  .lang-btn {
+    appearance: none; border: 0; background: transparent; color: #475569;
+    font: 600 12px/1 system-ui, -apple-system, sans-serif; padding: 5px 9px; border-radius: 4px; cursor: pointer;
+  }
+  .lang-btn:hover { color: #0F172A; background: #FFFFFF }
+  .lang-btn.active { background: #0369A1; color: #FFFFFF }
+  .lang-btn:focus-visible { outline: 2px solid #0369A1; outline-offset: 1px }
+  .sr-only-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #load-status {
+    font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #475569; font-variant-numeric: tabular-nums;
+  }
+  #load-status.err { color: #C52B30 }
+  #surface {
+    position: relative; width: 100%; flex: 1 1 auto; min-height: 440px; overflow: hidden;
+    background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+    user-select: none; touch-action: none;
+  }
+  canvas, #access, #access-overlay, :is(#access, #access-overlay) button {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  /* Override: dark text on transparent mirror input (single border drawn by pkg/ui) */
+  :is(#access, #access-overlay) input {
+    color: #0F172A;
+    caret-color: #0369A1;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font: 500 13px system-ui, -apple-system, sans-serif;
+  }
+  :is(#access, #access-overlay) input::placeholder { color: #64748B }
+  :is(#access, #access-overlay) button:focus-visible { outline: 2px solid #0369A1; outline-offset: -2px }
+  #error { color: #C52B30; font-size: 13px; margin: 0 }
+  @media (max-width: 767px) {
+    .shell { padding: 8px 10px; gap: 6px }
+    .toolbar { padding: 8px 10px; gap: 8px }
+    .btn { padding: 7px 10px; font-size: 12px }
+    #load-status { width: 100% }
+  }
+</style>
+<div class="shell">
+  <div class="toolbar">
+    <div class="actions">
+      <a href="../?lang=en" id="back-link" class="btn btn-link">&larr; Case Study</a>
+      <button type="button" id="live-btn" class="btn btn-primary">Live Data (1,500)</button>
+      <button type="button" id="quarantine-btn" class="btn">Quarantine Demo</button>
+      <label class="btn" id="file-label" for="file-input">Load Local JSON</label>
+      <input type="file" id="file-input" class="sr-only-input" accept=".json,application/json">
+    </div>
+    <div class="toolbar-right">
+      <span id="load-status" role="status">Initializing Wasm dashboard...</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" id="lang-en" class="lang-btn active" aria-pressed="true">EN</button>
+        <button type="button" id="lang-pt" class="lang-btn" aria-pressed="false">PT</button>
+      </div>
+    </div>
+  </div>
+  <div id="surface" data-autostart="false" data-height="auto" role="group" aria-label="Calgary Building Permits Dashboard">
+    <canvas id="back" aria-hidden="true"></canvas>
+    <canvas id="labels" aria-hidden="true"></canvas>
+    <div id="access"></div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+</div>
+<script type="module">
+  import { start } from './host.js'
+  import { MAX_REPORT_JSON_BYTES } from './window.js'
+
+  const STORAGE_KEY = 'calgary_lang'
+  const LIVE_REPORT_URL = './data/calgary_live_report.json'
+  const QUARANTINE_DEMO_URL = './data/calgary_quarantine_demo.json'
+
+  const COPY = {
+    en: {
+      title: 'Interactive Dashboard — Calgary Building Permits (Wasm)',
+      aria: 'Calgary Building Permits Dashboard',
+      liveBtn: 'Live Data (1,500)',
+      quarantineBtn: 'Quarantine Demo',
+      loadLocal: 'Load Local JSON',
+      liveLabel: 'Live Data',
+      quarantineLabel: 'Quarantine Demo (fixture)',
+      init: 'Initializing Wasm dashboard...',
+      loading: label => `Loading ${label}...`,
+      loaded: (label, size) => `${label} (${size})`,
+      rejected: label => `Report rejected: ${label}`,
+      httpErr: (code, label) => `HTTP error ${code} loading ${label}.`,
+      tooLarge: size => `File exceeds 16 MB (${size}).`,
+      wasmErr: msg => `Failed to send JSON to Wasm: ${msg}`,
+      bootErr: msg => `Failed to start Wasm: ${msg}`,
+      netErr: (label, msg) => `Network error loading ${label}: ${msg}`,
+    },
+    pt: {
+      title: 'Dashboard Interativo — Alvarás de Construção de Calgary (Wasm)',
+      aria: 'Dashboard de Alvarás de Construção de Calgary',
+      liveBtn: 'Dados ao vivo (1.500)',
+      quarantineBtn: 'Demo Quarentena',
+      loadLocal: 'Carregar JSON local',
+      liveLabel: 'Dados ao vivo',
+      quarantineLabel: 'Demo Quarentena (fixture)',
+      init: 'Inicializando dashboard Wasm...',
+      loading: label => `Carregando ${label}...`,
+      loaded: (label, size) => `${label} (${size})`,
+      rejected: label => `Relatório recusado: ${label}`,
+      httpErr: (code, label) => `Falha HTTP ${code} ao carregar ${label}.`,
+      tooLarge: size => `Arquivo acima de 16 MB (${size}).`,
+      wasmErr: msg => `Erro ao enviar JSON ao Wasm: ${msg}`,
+      bootErr: msg => `Falha ao iniciar Wasm: ${msg}`,
+      netErr: (label, msg) => `Erro de rede ao carregar ${label}: ${msg}`,
+    },
+  }
+
+  const readInitialLang = () => {
+    const param = new URLSearchParams(window.location.search).get('lang')
+    if (param === 'en' || param === 'pt') return param
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved === 'en' || saved === 'pt') return saved
+    } catch {}
+    return 'en'
+  }
+
+  let currentLang = readInitialLang()
+  let lastStatusState = { kind: 'init', isErr: false }
+
+  const backLink = document.getElementById('back-link')
+  const liveBtn = document.getElementById('live-btn')
+  const quarantineBtn = document.getElementById('quarantine-btn')
+  const fileLabel = document.getElementById('file-label')
+  const statusEl = document.getElementById('load-status')
+  const surfaceEl = document.getElementById('surface')
+  const btnEn = document.getElementById('lang-en')
+  const btnPt = document.getElementById('lang-pt')
+
+  const resolveLabel = st => {
+    const c = COPY[currentLang]
+    if (st.dataset === 'live') return c.liveLabel
+    if (st.dataset === 'quarantine') return c.quarantineLabel
+    return st.label ?? ''
+  }
+
+  const renderStatus = () => {
+    const c = COPY[currentLang]
+    const st = lastStatusState
+    const label = resolveLabel(st)
+    let text = c.init
+    if (st.kind === 'loading') text = c.loading(label)
+    else if (st.kind === 'loaded') text = c.loaded(label, st.size)
+    else if (st.kind === 'rejected') text = c.rejected(label)
+    else if (st.kind === 'httpErr') text = c.httpErr(st.code, label)
+    else if (st.kind === 'tooLarge') text = c.tooLarge(st.size)
+    else if (st.kind === 'wasmErr') text = c.wasmErr(st.msg)
+    else if (st.kind === 'bootErr') text = c.bootErr(st.msg)
+    else if (st.kind === 'netErr') text = c.netErr(label, st.msg)
+    statusEl.textContent = text
+    statusEl.classList.toggle('err', !!st.isErr)
+  }
+
+  const setStatusState = state => {
+    lastStatusState = state
+    renderStatus()
+  }
+
+  const formatBytes = bytes => {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`
+    return `${(bytes / 1048576).toFixed(1)} MB`
+  }
+
+  const applyToolbarLang = lang => {
+    currentLang = lang === 'pt' ? 'pt' : 'en'
+    const c = COPY[currentLang]
+    document.documentElement.lang = currentLang
+    document.title = c.title
+    surfaceEl.setAttribute('aria-label', c.aria)
+    backLink.setAttribute('href', `../?lang=${currentLang}`)
+    liveBtn.textContent = c.liveBtn
+    quarantineBtn.textContent = c.quarantineBtn
+    fileLabel.textContent = c.loadLocal
+    btnEn.classList.toggle('active', currentLang === 'en')
+    btnPt.classList.toggle('active', currentLang === 'pt')
+    btnEn.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false')
+    btnPt.setAttribute('aria-pressed', currentLang === 'pt' ? 'true' : 'false')
+    try { localStorage.setItem(STORAGE_KEY, currentLang) } catch {}
+    try {
+      const u = new URL(window.location.href)
+      u.searchParams.set('lang', currentLang)
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash)
+    } catch {}
+    renderStatus()
+  }
+
+  applyToolbarLang(currentLang)
+
+  let app
+  try {
+    app = await start({ wasmUrl: './dashboard.wasm' })
+    app.setLang(currentLang)
+  } catch (err) {
+    setStatusState({ kind: 'bootErr', msg: err?.message ?? String(err), isErr: true })
+    throw err
+  }
+
+  const switchLang = lang => {
+    applyToolbarLang(lang)
+    if (app) app.setLang(currentLang)
+  }
+
+  btnEn.addEventListener('click', () => switchLang('en'))
+  btnPt.addEventListener('click', () => switchLang('pt'))
+
+  const applyBytes = (bytes, dataset, label) => {
+    if (bytes.byteLength > MAX_REPORT_JSON_BYTES) {
+      setStatusState({ kind: 'tooLarge', size: formatBytes(bytes.byteLength), isErr: true })
+      return
+    }
+    try {
+      const ok = app.loadReportJson(bytes)
+      setStatusState(
+        ok
+          ? { kind: 'loaded', dataset, label, size: formatBytes(bytes.byteLength), isErr: false }
+          : { kind: 'rejected', dataset, label, isErr: true },
+      )
+    } catch (err) {
+      setStatusState({ kind: 'wasmErr', msg: err?.message ?? String(err), isErr: true })
+    }
+  }
+
+  const fetchDataset = async (url, dataset) => {
+    setStatusState({ kind: 'loading', dataset, isErr: false })
+    try {
+      const resp = await fetch(url, { cache: 'no-store' })
+      if (!resp.ok) {
+        setStatusState({ kind: 'httpErr', code: resp.status, dataset, isErr: true })
+        return
+      }
+      const clHeader = resp.headers.get('content-length')
+      const contentLen = clHeader !== null ? Number(clHeader) : NaN
+      if (Number.isFinite(contentLen) && contentLen > MAX_REPORT_JSON_BYTES) {
+        setStatusState({ kind: 'tooLarge', size: formatBytes(contentLen), isErr: true })
+        return
+      }
+      applyBytes(new Uint8Array(await resp.arrayBuffer()), dataset, '')
+    } catch (err) {
+      setStatusState({ kind: 'netErr', dataset, msg: err?.message ?? String(err), isErr: true })
+    }
+  }
+
+  liveBtn.addEventListener('click', () => fetchDataset(LIVE_REPORT_URL, 'live'))
+  quarantineBtn.addEventListener('click', () => fetchDataset(QUARANTINE_DEMO_URL, 'quarantine'))
+  document.getElementById('file-input').addEventListener('change', async e => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > MAX_REPORT_JSON_BYTES) {
+      setStatusState({ kind: 'tooLarge', size: formatBytes(file.size), isErr: true })
+      return
+    }
+    applyBytes(new Uint8Array(await file.arrayBuffer()), 'file', file.name)
+  })
+
+  await fetchDataset(LIVE_REPORT_URL, 'live')
+</script>
+</html>

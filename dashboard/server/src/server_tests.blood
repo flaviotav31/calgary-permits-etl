@@ -1,0 +1,200 @@
+namespace calgary_dashboard_server
+
+priv fn seed_web_assets() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/web")?
+    std.sys.Fs.make_dir_all("/out")?
+    std.sys.write_text("/web/index.html", "<!doctype html><title>test</title>\n")?
+    std.sys.write_text("/web/dashboard.wasm", "wasm-bytes")?
+    std.sys.write_text("/web/abi.js", "export const ok = 1\n")?
+    std.sys.write_text("/web/editor.js", "export const ok = 2\n")?
+    std.sys.write_text("/web/host.js", "export const ok = 3\n")?
+    std.sys.write_text("/web/render.js", "export const ok = 4\n")?
+    std.sys.write_text("/web/trap.js", "export const ok = 5\n")?
+    std.sys.write_text("/web/window.js", "export const ok = 6\n")?
+    std.sys.write_text("/web/ui.wgsl", "@vertex fn main() {}\n")?
+    std.sys.write_text("/out/report.json", "{\"meta\":{\"schema_version\":1}}\n")?
+}
+
+priv fn assert_header_eq(resp: http.Response, name: str, want: str) -> bool {
+    match resp.header(name) {
+        .Some(v) => v == want,
+        .None => false,
+    }
+}
+
+priv fn assert_hardening_headers(resp: http.Response, is_api: bool) -> bool {
+    let csp_ok = match resp.header("Content-Security-Policy") {
+        .Some(v) => v.contains("'wasm-unsafe-eval'") && v.contains("frame-ancestors 'none'"),
+        .None => false,
+    }
+    let base_ok = assert_header_eq(resp, "X-Content-Type-Options", "nosniff")
+        && assert_header_eq(resp, "X-Frame-Options", "DENY")
+        && assert_header_eq(resp, "Referrer-Policy", "no-referrer")
+        && csp_ok
+    if is_api {
+        base_ok
+            && assert_header_eq(resp, "Cache-Control", "no-store")
+            && assert_header_eq(resp, "Cross-Origin-Resource-Policy", "same-origin")
+    } else {
+        base_ok
+    }
+}
+
+test "all allowlisted GET routes return 200 with explicit Content-Type and hardening headers" {
+    provide { std.sys.MemFs } {
+        seed_web_assets()?
+        provide { DashboardServerApp("/web", "/out/report.json", DEFAULT_PORT) } {
+            let hdrs = "Host: 127.0.0.1:8787\r\n"
+            let r_root = http.call(.Get, "/", hdrs)
+            assert r_root.status == 200u16
+            assert r_root.content_type == "text/html; charset=utf-8"
+            assert assert_hardening_headers(r_root, false)
+
+            let r_idx = http.call(.Get, "/index.html", hdrs)
+            assert r_idx.status == 200u16
+            assert r_idx.content_type == "text/html; charset=utf-8"
+            assert assert_hardening_headers(r_idx, false)
+
+            let r_wasm = http.call(.Get, "/dashboard.wasm", hdrs)
+            assert r_wasm.status == 200u16
+            assert r_wasm.content_type == "application/wasm"
+            assert assert_hardening_headers(r_wasm, false)
+
+            for js_path in ["/abi.js", "/editor.js", "/host.js", "/render.js", "/trap.js", "/window.js"] {
+                let r_js = http.call(.Get, js_path, hdrs)
+                assert r_js.status == 200u16
+                assert r_js.content_type == "application/javascript; charset=utf-8"
+                assert assert_hardening_headers(r_js, false)
+            }
+
+            let r_wgsl = http.call(.Get, "/ui.wgsl", hdrs)
+            assert r_wgsl.status == 200u16
+            assert r_wgsl.content_type == "text/plain; charset=utf-8"
+            assert assert_hardening_headers(r_wgsl, false)
+
+            let r_api = http.call(.Get, "/api/report.json", hdrs)
+            assert r_api.status == 200u16
+            assert r_api.content_type == "application/json; charset=utf-8"
+            assert assert_hardening_headers(r_api, true)
+        }
+    }
+}
+
+test "traversal attempts and unknown routes return 404 with nosniff" {
+    provide { std.sys.MemFs } {
+        seed_web_assets()?
+        provide { DashboardServerApp("/web", "/out/report.json", DEFAULT_PORT) } {
+            let hdrs = "Host: 127.0.0.1:8787\r\n"
+            for bad_path in ["/%2e%2e/package.blood", "/../package.blood", "/etc/passwd", "/web/index.html", "/unknown"] {
+                let r = http.call(.Get, bad_path, hdrs)
+                assert r.status == 404u16
+                assert assert_hardening_headers(r, false)
+            }
+        }
+    }
+}
+
+test "non-GET methods are rejected with 405 and nosniff" {
+    provide { std.sys.MemFs } {
+        seed_web_assets()?
+        provide { DashboardServerApp("/web", "/out/report.json", DEFAULT_PORT) } {
+            let hdrs = "Host: 127.0.0.1:8787\r\n"
+            let r_post = http.call(.Post, "/api/report.json", hdrs, "{}")
+            assert r_post.status == 405u16
+            assert assert_hardening_headers(r_post, false)
+
+            let r_put = http.call(.Put, "/index.html", hdrs, "x")
+            assert r_put.status == 405u16
+            assert assert_hardening_headers(r_put, false)
+
+            let r_del = http.call(.Delete, "/dashboard.wasm", hdrs)
+            assert r_del.status == 405u16
+            assert assert_hardening_headers(r_del, false)
+
+            let r_head = http.call(.Head, "/api/report.json", hdrs)
+            assert r_head.status == 405u16
+            assert assert_hardening_headers(r_head, false)
+        }
+    }
+}
+
+test "missing report JSON returns clean 404 JSON without leaking host paths" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/web")?
+        std.sys.write_text("/web/index.html", "<!doctype html>\n")?
+        provide { DashboardServerApp("/web", "/secret/missing_report.json", DEFAULT_PORT) } {
+            let r = http.call(.Get, "/api/report.json", "Host: 127.0.0.1:8787\r\n")
+            assert r.status == 404u16
+            assert r.content_type == "application/json; charset=utf-8"
+            assert assert_hardening_headers(r, true)
+            let body = match r.body {
+                .Text(t) => t,
+                .Bytes(_) => "",
+                .Empty => "",
+                .SizedEmpty(_) => "",
+            }
+            assert body.contains("report_not_found")
+            assert !body.contains("/secret/")
+        }
+    }
+}
+
+test "host header validation allows loopback variants and rejects external or missing host with 403" {
+    assert !is_allowed_loopback_host(.None, DEFAULT_PORT)
+    assert !is_allowed_loopback_host(.Some(""), DEFAULT_PORT)
+    assert is_allowed_loopback_host(.Some("127.0.0.1:80"), 80u16)
+    assert is_allowed_loopback_host(.Some("localhost"), 80u16)
+    assert !is_allowed_loopback_host(.Some("evil.example"), 80u16)
+
+    provide { std.sys.MemFs } {
+        seed_web_assets()?
+        provide { DashboardServerApp("/web", "/out/report.json", DEFAULT_PORT) } {
+            for ok_host in ["127.0.0.1:8787", "localhost:8787", "LOCALHOST:8787", "[::1]:8787"] {
+                let r = http.call(.Get, "/api/report.json", "Host: $ok_host\r\n")
+                assert r.status == 200u16
+            }
+            for bad_host in ["evil.example:8787", "localhost", "127.0.0.1:9999"] {
+                let r = http.call(.Get, "/api/report.json", "Host: $bad_host\r\n")
+                assert r.status == 403u16
+                assert assert_hardening_headers(r, false)
+            }
+            let r_empty_host = http.call(.Get, "/api/report.json", "Host: \r\n")
+            assert r_empty_host.status == 400u16
+
+            let router = http.compile_app()?
+            let rx = std.bytes.Bytes.from_vec(std.bytes.of_str("GET /api/report.json HTTP/1.0\r\n\r\n"))
+            let scan: u64 = 0u64
+            let parsed = http.next_request(rx.view_of(), mut scan, rx.len())
+            let r_missing = match parsed {
+                http.Parsed.Whole { req: wire } => {
+                    let req = http.Request.from_wire(wire, move rx)
+                    http.dispatch(router, mut req)
+                },
+                http.Parsed.Refused { status, .. } => http.Response.status(status),
+                http.Parsed.More => http.Response.status(400u16),
+            }
+            assert r_missing.status == 403u16
+            assert assert_hardening_headers(r_missing, false)
+        }
+    }
+}
+
+test "oversized report above 16 MiB returns 413 and non-regular file returns 403" {
+    provide { std.sys.MemFs } {
+        seed_web_assets()?
+        let huge = Vec.filled<u8>(MAX_SERVED_BYTES + 1u64, 32u8)
+        std.sys.Fs.write("/out/huge.json", huge)?
+        provide { DashboardServerApp("/web", "/out/huge.json", DEFAULT_PORT) } {
+            let r = http.call(.Get, "/api/report.json", "Host: 127.0.0.1:8787\r\n")
+            assert r.status == 413u16
+            assert assert_hardening_headers(r, true)
+        }
+
+        std.sys.Fs.make_dir_all("/out/dir_report")?
+        provide { DashboardServerApp("/web", "/out/dir_report", DEFAULT_PORT) } {
+            let r_dir = http.call(.Get, "/api/report.json", "Host: 127.0.0.1:8787\r\n")
+            assert r_dir.status == 403u16
+            assert assert_hardening_headers(r_dir, true)
+        }
+    }
+}

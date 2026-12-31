@@ -1,0 +1,244 @@
+namespace calgary_permits_etl
+
+priv fn parse_for_test(argv: Vec<str>) -> RunConfig fails { cli.Usage, ConfigError } {
+    validate_cli(cli.parse<CliArgs>(argv)?)?
+}
+
+priv layer EmptyPermitApi: PermitApi {
+    fn fetch_page(_url: str) -> str fails { IngestError } {
+        "[]"
+    }
+}
+
+test "parse_for_test applies safe defaults" {
+    let cfg = parse_for_test([])?
+    assert cfg.since is .None
+    let limit: u64 = cfg.limit
+    let pages: u64 = cfg.pages
+    assert limit == 1000
+    assert pages == 1
+    assert cfg.out is .None
+    assert cfg.base_url == DEFAULT_BASE_URL
+    assert cfg.transport == Transport.Curl
+}
+
+test "parse_for_test accepts full valid flags and loopback http" {
+    let cfg = parse_for_test([
+        "--since", "2026-12-01",
+        "--limit", "500",
+        "--pages", "3",
+        "-o", "report.json",
+        "--transport", "http",
+        "--base-url", "https://proxy.example/permits",
+    ])?
+    let .Some(since) = cfg.since else { assert false; return }
+    assert std.time.format_date(since) == "2026-12-01"
+    let limit: u64 = cfg.limit
+    let pages: u64 = cfg.pages
+    assert limit == 500
+    assert pages == 3
+    assert (cfg.out ?? "") == "report.json"
+    assert cfg.base_url == "https://proxy.example/permits"
+    assert cfg.transport == Transport.Http
+
+    let local = parse_for_test(["--base-url", "http://127.0.0.1:8080/permits"])?
+    assert local.base_url == "http://127.0.0.1:8080/permits"
+
+    let local_v6 = parse_for_test(["--base-url", "http://[::1]:8080/permits"])?
+    assert local_v6.base_url == "http://[::1]:8080/permits"
+}
+
+test "validate_cli rejects invalid bounds dates urls and empty out" {
+    let low_limit: ConfigError = try {
+        let _ = validate_cli(CliArgs { limit: 0 })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert low_limit == ConfigError.InvalidLimit { value: 0 }
+
+    let high_limit: ConfigError = try {
+        let _ = validate_cli(CliArgs { limit: 50_001 })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert high_limit == ConfigError.InvalidLimit { value: 50_001 }
+
+    let low_pages: ConfigError = try {
+        let _ = validate_cli(CliArgs { pages: 0 })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert low_pages == ConfigError.InvalidPages { value: 0 }
+
+    let high_pages: ConfigError = try {
+        let _ = validate_cli(CliArgs { pages: 101 })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert high_pages == ConfigError.InvalidPages { value: 101 }
+
+    let bad_date: ConfigError = try {
+        let _ = validate_cli(CliArgs { since: .Some("2026-02-30") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert bad_date == ConfigError.InvalidSince { raw: "2026-02-30" }
+
+    let soql_inj: ConfigError = try {
+        let _ = validate_cli(CliArgs { since: .Some("2026-01-01' OR 1=1") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert soql_inj == ConfigError.InvalidSince { raw: "2026-01-01' OR 1=1" }
+
+    let empty_out: ConfigError = try {
+        let _ = validate_cli(CliArgs { out: .Some("   ") })?
+        ConfigError.InvalidLimit { value: 0 }
+    } catch {
+        e => e,
+    }
+    assert empty_out == ConfigError.EmptyOutPath
+
+    let http_ext: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("http://example.com/permits") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert http_ext == ConfigError.InvalidBaseUrl { raw: "http://example.com/permits" }
+
+    let http_spoof: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("http://localhost.evil.com/permits") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert http_spoof == ConfigError.InvalidBaseUrl { raw: "http://localhost.evil.com/permits" }
+
+    let userinfo_url: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://user:pass@data.calgary.ca/resource/c2es-76ed.json") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert userinfo_url == ConfigError.InvalidBaseUrl { raw: "https://user:pass@data.calgary.ca/resource/c2es-76ed.json" }
+
+    let frag_url: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://data.calgary.ca/resource/c2es-76ed.json#frag") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert frag_url == ConfigError.InvalidBaseUrl { raw: "https://data.calgary.ca/resource/c2es-76ed.json#frag" }
+
+    let meta_ip: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://169.254.169.254/latest/meta-data") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert meta_ip == ConfigError.InvalidBaseUrl { raw: "https://169.254.169.254/latest/meta-data" }
+
+    let priv_v4: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://10.0.0.1/permits") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert priv_v4 == ConfigError.InvalidBaseUrl { raw: "https://10.0.0.1/permits" }
+
+    let link_v6: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://[fe80::1]/permits") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert link_v6 == ConfigError.InvalidBaseUrl { raw: "https://[fe80::1]/permits" }
+
+    let int_ip: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://2130706433/permits") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert int_ip == ConfigError.InvalidBaseUrl { raw: "https://2130706433/permits" }
+
+    let malformed: ConfigError = try {
+        let _ = validate_cli(CliArgs { base_url: .Some("https://:bad") })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert malformed == ConfigError.InvalidBaseUrl { raw: "https://:bad" }
+
+    let nul_out = std.text.from_utf8([111u8, 117u8, 116u8, 0u8, 46u8, 106u8])?
+    let out_nul: ConfigError = try {
+        let _ = validate_cli(CliArgs { out: .Some(nul_out) })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert out_nul == ConfigError.InvalidOutPath
+
+    let lf_out = std.text.from_utf8([111u8, 117u8, 116u8, 10u8, 46u8, 106u8])?
+    let out_lf: ConfigError = try {
+        let _ = validate_cli(CliArgs { out: .Some(lf_out) })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert out_lf == ConfigError.InvalidOutPath
+
+    let esc_out = std.text.from_utf8([111u8, 117u8, 116u8, 27u8, 46u8, 106u8])?
+    let out_esc: ConfigError = try {
+        let _ = validate_cli(CliArgs { out: .Some(esc_out) })?
+        ConfigError.EmptyOutPath
+    } catch {
+        e => e,
+    }
+    assert out_esc == ConfigError.InvalidOutPath
+}
+
+test "parse_for_test rejects unknown transport via cli.Usage" {
+    let is_usage = try {
+        let _ = cli.parse<CliArgs>(["--transport", "bogus"])?
+        false
+    } catch {
+        cli.Usage { .. } => true,
+    }
+    assert is_usage
+}
+
+@tag("host-layer")
+test "run_with_args reports success and config errors offline" {
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        EmptyPermitApi,
+    } {
+        let ok_code = run_with_args(["--limit", "10", "--pages", "2"])
+        assert ok_code == 0
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out.contains("Calgary Building Permits ETL (schema v1)")
+    }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        EmptyPermitApi,
+    } {
+        let err_code = run_with_args(["--limit", "0"])
+        assert err_code == 2
+        let err_out = std.sys.Stdio.Capture.stderr_text()?
+        assert err_out.contains("limit")
+    }
+}

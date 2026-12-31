@@ -1,0 +1,128 @@
+namespace calgary_permits_etl
+
+@derive(Eq, Show)
+pub enum PipelineError {
+    Ingest { err: IngestError },
+    Random { detail: str },
+    Overflow { detail: str },
+    Io { detail: str },
+}
+
+pub fn PipelineError.describe(e: PipelineError) -> str {
+    match e {
+        .Ingest { err } => err.describe(),
+        .Random { detail } => "random generator error: $detail",
+        .Overflow { detail } => "arithmetic overflow: $detail",
+        .Io { detail } => "i/o error: $detail",
+    }
+}
+
+/// Runs ingest -> silver -> gold -> atomic JSON export -> stdout summary table.
+pub fn execute_pipeline(
+    cfg: RunConfig,
+) -> PipelineReport needs { PermitApi, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { PipelineError } {
+    let fetched = fetch_all_permits(cfg) catch {
+        err => fail .Ingest { err },
+    }
+    let key = std.crypto.SipKey.random() catch {
+        errno => fail .Random { detail: "${errno.code}" },
+    }
+    let silver = process_silver(move fetched.rows, key)
+    let gold = aggregate_gold(silver.valid, key) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold aggregation" },
+    }
+    let report = build_report(cfg, fetched.pages_fetched, silver, move gold)
+    if cfg.out is .Some(path) {
+        write_report_atomic(path, report) catch {
+            std.sys.IoError { kind, path: err_path } => {
+                fail .Io { detail: "${kind.message()} ($err_path)" }
+            },
+        }
+    }
+    std.sys.Stdio.write_out(render_summary_table(report)) catch {
+        std.sys.IoError { kind, path: err_path } => {
+            fail .Io { detail: "${kind.message()} ($err_path)" }
+        },
+    }
+    report
+}
+
+priv fn run_validated(
+    cfg: RunConfig,
+) -> u8 needs { PermitApi, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } {
+    let _ = execute_pipeline(cfg) catch {
+        e => {
+            std.sys.Stdio.eprintln(e.describe())
+            return 1
+        },
+    }
+    0
+}
+
+priv fn parse_or_report(argv: Vec<str>) -> Result<RunConfig, u8> needs { std.sys.Stdio } {
+    let args = cli.parse<CliArgs>(argv) catch {
+        u => return .Err(cli.report(move u)),
+    }
+    let cfg = validate_cli(args) catch {
+        e => {
+            std.sys.Stdio.eprintln(e.describe())
+            return .Err(2)
+        },
+    }
+    .Ok(cfg)
+}
+
+priv fn run_with_args(
+    argv: Vec<str>,
+) -> u8 needs { PermitApi, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } {
+    let cfg = match parse_or_report(argv) {
+        .Ok(c) => c,
+        .Err(code) => return code,
+    }
+    run_validated(cfg)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let cfg = match parse_or_report(std.os.args()) {
+            .Ok(c) => c,
+            .Err(code) => return code,
+        }
+        match cfg.transport {
+            .Curl => {
+                provide { PermitApi.Curl } {
+                    run_validated(cfg)
+                }
+            },
+            .Http => {
+                if cfg.base_url.starts_with("http://") {
+                    let reactor = http.ClientReactorConfig {
+                        allow_http: true,
+                        allow_private_ips: true,
+                    }
+                    provide {
+                        std.tasks.PoolTasks,
+                        tls.awslc.Sys,
+                        tls.awslc.Live,
+                        http.DnsLookup,
+                        http.Client.Reactor(reactor),
+                        PermitApi.Http,
+                    } {
+                        run_validated(cfg)
+                    }
+                } else {
+                    provide {
+                        std.tasks.PoolTasks,
+                        tls.awslc.Sys,
+                        tls.awslc.Live,
+                        http.DnsLookup,
+                        http.Client.Live,
+                        PermitApi.Http,
+                    } {
+                        run_validated(cfg)
+                    }
+                }
+            },
+        }
+    }
+}

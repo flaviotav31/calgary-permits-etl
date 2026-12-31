@@ -1,0 +1,344 @@
+namespace calgary_permits_etl
+
+priv fn silver_sip_key_a() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([11u8, 12u8, 13u8, 14u8, 15u8, 16u8, 17u8, 18u8, 19u8, 20u8, 21u8, 22u8, 23u8, 24u8, 25u8, 26u8])
+}
+
+priv fn silver_sip_key_b() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([26u8, 25u8, 24u8, 23u8, 22u8, 21u8, 20u8, 19u8, 18u8, 17u8, 16u8, 15u8, 14u8, 13u8, 12u8, 11u8])
+}
+
+priv fn sample_valid_raw() -> RawPermit {
+    RawPermit {
+        permitnum: .Some("BP2026-24221"),
+        statuscurrent: .Some("Application Received"),
+        applieddate: .Some("2026-12-14T00:00:00.000"),
+        issueddate: .None,
+        completeddate: .None,
+        permitclass: .Some("9999  Online"),
+        communityname: .Some("  MAYLAND  HEIGHTS  "),
+        estprojectcost: .None,
+        latitude: .Some("51.053191053423056"),
+        longitude: .Some("-114.01701558487815"),
+    }
+}
+
+priv fn expect_quarantine(row: RawPermit, expected: QuarantineReason) {
+    match validate_permit(row) {
+        .Ok(_) => assert false,
+        .Err(q) => assert q.reason == expected,
+    }
+}
+
+test "validate_permit normalizes text keys and keeps missing cost as None" {
+    let clean = match validate_permit(sample_valid_raw()) {
+        .Ok(v) => v,
+        .Err(_) => {
+            assert false
+            return
+        },
+    }
+    assert clean.permit_num == "BP2026-24221"
+    assert clean.status_current == "Application Received"
+    assert clean.permit_class == "9999 Online"
+    assert clean.community_name == "MAYLAND HEIGHTS"
+    assert clean.est_project_cost is .None
+    assert clean.issued_day is .None
+    assert clean.completed_day is .None
+    let lat: i64 = clean.lat_micro
+    let lon: i64 = clean.lon_micro
+    assert lat == 51_053_191
+    assert lon == -114_017_015
+}
+
+test "validate_permit parses issued completed and exact cost" {
+    let row = RawPermit {
+        issueddate: .Some("2026-12-17T00:00:00.000"),
+        completeddate: .Some("2026-12-28T00:00:00.000"),
+        estprojectcost: .Some("37685.52"),
+        ..sample_valid_raw()
+    }
+    let clean = match validate_permit(row) {
+        .Ok(v) => v,
+        .Err(_) => {
+            assert false
+            return
+        },
+    }
+    let .Some(issued) = clean.issued_day else { assert false; return }
+    let .Some(completed) = clean.completed_day else { assert false; return }
+    assert issued - clean.applied_day == 3
+    assert completed - issued == 11
+    let .Some(cost) = clean.est_project_cost else { assert false; return }
+    let cents: i64 = cost
+    assert cents == 3_768_552
+}
+
+test "validate_permit quarantines every domain rule violation" {
+    expect_quarantine(RawPermit { permitnum: .None, ..sample_valid_raw() }, .MissingPermitNum)
+    expect_quarantine(RawPermit { permitnum: .Some("   "), ..sample_valid_raw() }, .MissingPermitNum)
+    expect_quarantine(RawPermit { statuscurrent: .None, ..sample_valid_raw() }, .MissingStatus)
+    expect_quarantine(RawPermit { applieddate: .None, ..sample_valid_raw() }, .MissingAppliedDate)
+    expect_quarantine(RawPermit { applieddate: .Some("bad"), ..sample_valid_raw() }, .InvalidDateFormat)
+    expect_quarantine(RawPermit { issueddate: .Some("2026-02-30"), ..sample_valid_raw() }, .InvalidDateFormat)
+    expect_quarantine(RawPermit { completeddate: .Some("not-a-date"), ..sample_valid_raw() }, .InvalidDateFormat)
+    expect_quarantine(RawPermit { issueddate: .Some("2026-12-10T00:00:00.000"), ..sample_valid_raw() }, .IssuedBeforeApplied)
+    expect_quarantine(RawPermit { completeddate: .Some("2026-12-10T00:00:00.000"), ..sample_valid_raw() }, .CompletedBeforeApplied)
+    expect_quarantine(
+        RawPermit {
+            issueddate: .Some("2026-12-18T00:00:00.000"),
+            completeddate: .Some("2026-12-16T00:00:00.000"),
+            ..sample_valid_raw()
+        },
+        .CompletedBeforeIssued,
+    )
+    expect_quarantine(RawPermit { estprojectcost: .Some("-135513000"), ..sample_valid_raw() }, .NegativeCost)
+    expect_quarantine(RawPermit { estprojectcost: .Some("12.345"), ..sample_valid_raw() }, .InvalidCost)
+    expect_quarantine(RawPermit { estprojectcost: .Some("not-a-number"), ..sample_valid_raw() }, .InvalidCost)
+    expect_quarantine(RawPermit { latitude: .Some("abc"), ..sample_valid_raw() }, .InvalidCoordinate)
+    expect_quarantine(RawPermit { latitude: .Some("0"), longitude: .Some("0"), ..sample_valid_raw() }, .CoordinateOutOfCalgary)
+    expect_quarantine(RawPermit { communityname: .None, ..sample_valid_raw() }, .MissingCommunity)
+    expect_quarantine(RawPermit { communityname: .Some("   "), ..sample_valid_raw() }, .MissingCommunity)
+    expect_quarantine(RawPermit { communityname: .Some("N/A"), ..sample_valid_raw() }, .MissingCommunity)
+    expect_quarantine(RawPermit { communityname: .Some(" n/a "), ..sample_valid_raw() }, .MissingCommunity)
+    expect_quarantine(RawPermit { permitclass: .None, ..sample_valid_raw() }, .MissingPermitClass)
+    expect_quarantine(RawPermit { permitclass: .Some(""), ..sample_valid_raw() }, .MissingPermitClass)
+    expect_quarantine(RawPermit { permitclass: .Some("N/A"), ..sample_valid_raw() }, .MissingPermitClass)
+}
+
+test "deduplicate_raw keeps first occurrence and preserves missing permitnum rows" {
+    let first = RawPermit { statuscurrent: .Some("New"), ..sample_valid_raw() }
+    let dup = RawPermit {
+        permitnum: .Some("  BP2026-24221 "),
+        statuscurrent: .Some("Completed"),
+        ..sample_valid_raw()
+    }
+    let second = RawPermit { permitnum: .Some("BP2026-0002"), ..sample_valid_raw() }
+    let missing_a = RawPermit { permitnum: .None, ..sample_valid_raw() }
+    let missing_b = RawPermit { permitnum: .Some("   "), ..sample_valid_raw() }
+
+    let deduped = deduplicate_raw([first, dup, second, missing_a, missing_b], silver_sip_key_a())
+    assert deduped.len() == 4
+    assert (deduped[0].permitnum ?? "") == "BP2026-24221"
+    assert (deduped[0].statuscurrent ?? "") == "New"
+    assert (deduped[1].permitnum ?? "") == "BP2026-0002"
+    assert deduped[2].permitnum is .None
+    assert (deduped[3].permitnum ?? "") == "   "
+}
+
+test "deduplicate_raw is deterministic across distinct SipHash keys" {
+    let a = deduplicate_raw([
+        RawPermit { permitnum: .Some("BP2026-01"), statuscurrent: .Some("New"), ..sample_valid_raw() },
+        RawPermit { permitnum: .Some(" BP2026-01 "), statuscurrent: .Some("Completed"), ..sample_valid_raw() },
+        RawPermit { permitnum: .Some("BP2026-02"), statuscurrent: .Some("Issued"), ..sample_valid_raw() },
+        RawPermit { permitnum: .None, ..sample_valid_raw() },
+    ], silver_sip_key_a())
+    let b = deduplicate_raw([
+        RawPermit { permitnum: .Some("BP2026-01"), statuscurrent: .Some("New"), ..sample_valid_raw() },
+        RawPermit { permitnum: .Some(" BP2026-01 "), statuscurrent: .Some("Completed"), ..sample_valid_raw() },
+        RawPermit { permitnum: .Some("BP2026-02"), statuscurrent: .Some("Issued"), ..sample_valid_raw() },
+        RawPermit { permitnum: .None, ..sample_valid_raw() },
+    ], silver_sip_key_b())
+    assert a == b
+}
+
+test "validate_permit sanitizes control bytes and caps quarantine detail length" {
+    let dirty_cost = std.text.from_utf8([27u8, 91u8, 51u8, 49u8, 109u8, 10u8])?
+    for _ in 0..200 {
+        dirty_cost.push("9")
+    }
+    let row = RawPermit { estprojectcost: .Some(dirty_cost), ..sample_valid_raw() }
+    match validate_permit(row) {
+        .Ok(_) => assert false,
+        .Err(q) => {
+            assert q.reason == .InvalidCost
+            assert q.detail.len() <= 123
+            assert q.detail.ends_with("...")
+            let dbytes: [u8] = q.detail
+            for b in dbytes {
+                assert b >= 32u8 && b != 127u8
+            }
+        },
+    }
+}
+
+test "process_silver counts raw deduplicated duplicates valid and quarantined" {
+    let ok = sample_valid_raw()
+    let dup = RawPermit { statuscurrent: .Some("Completed"), ..sample_valid_raw() }
+    let bad_geo = RawPermit {
+        permitnum: .Some("BP2026-0002"),
+        latitude: .Some("0"),
+        longitude: .Some("0"),
+        ..sample_valid_raw()
+    }
+    let missing_id = RawPermit { permitnum: .None, ..sample_valid_raw() }
+
+    let res = process_silver([ok, dup, bad_geo, missing_id], silver_sip_key_a())
+    assert res.raw_count == 4
+    assert res.deduplicated_count == 3
+    assert res.duplicate_count == 1
+    assert res.valid.len() == 1
+    assert res.quarantined.len() == 2
+    assert res.quarantined[0].reason == .CoordinateOutOfCalgary
+    assert res.quarantined[1].reason == .MissingPermitNum
+}
+
+priv fn gen_raw_permit(mut t: std.Tape) -> RawPermit {
+    let p_id = t.pick(8)
+    let permitnum: Option<str> = match p_id {
+        0 => .None,
+        1 => .Some("   "),
+        2 => .Some("BP2026-0001"),
+        3 => .Some("  BP2026-0001 "),
+        4 => .Some("BP2026-0002"),
+        5 => .Some("BP2026-0003"),
+        6 => .Some("BP2026-0004"),
+        _ => .Some("BP2026-0005"),
+    }
+    let statuscurrent: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("New"),
+        2 => .Some("Issued Permit"),
+        _ => .Some("Completed"),
+    }
+    let applieddate: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("bad-date"),
+        2 => .Some("2026-12-10T00:00:00.000"),
+        _ => .Some("2026-12-15T00:00:00.000"),
+    }
+    let issueddate: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("2026-12-08T00:00:00.000"),
+        2 => .Some("2026-12-15T00:00:00.000"),
+        _ => .Some("2026-12-18T00:00:00.000"),
+    }
+    let completeddate: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("2026-12-09T00:00:00.000"),
+        2 => .Some("2026-12-16T00:00:00.000"),
+        _ => .Some("2026-12-25T00:00:00.000"),
+    }
+    let permitclass: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("N/A"),
+        2 => .Some("9999  Online"),
+        _ => .Some("1101 - Basement Development"),
+    }
+    let communityname: Option<str> = match t.pick(4) {
+        0 => .None,
+        1 => .Some("N/A"),
+        2 => .Some("  MAYLAND  HEIGHTS "),
+        _ => .Some("WALDEN"),
+    }
+    let estprojectcost: Option<str> = match t.pick(6) {
+        0 => .None,
+        1 => .Some("7500"),
+        2 => .Some("34511.6"),
+        3 => .Some("48555.48"),
+        4 => .Some("-500"),
+        _ => .Some("10.123"),
+    }
+    let latitude: Option<str> = match t.pick(4) {
+        0 => .Some("51.053191053423056"),
+        1 => .Some("0"),
+        2 => .Some("52.5"),
+        _ => .Some("bad"),
+    }
+    let longitude: Option<str> = match t.pick(3) {
+        0 => .Some("-114.01701558487815"),
+        1 => .Some("0"),
+        _ => .Some("-115.0"),
+    }
+    RawPermit {
+        permitnum,
+        statuscurrent,
+        applieddate,
+        issueddate,
+        completeddate,
+        permitclass,
+        communityname,
+        estprojectcost,
+        latitude,
+        longitude,
+    }
+}
+
+priv fn gen_batch(mut t: std.Tape) -> Vec<RawPermit> {
+    let n = t.pick(16)
+    let out: Vec<RawPermit> = []
+    for _ in 0..n {
+        out.push(gen_raw_permit(mut t))
+    }
+    out
+}
+
+test "property silver conserves counts and upholds clean permit invariants" {
+    verify.property(seed: 202612, trials: 200) { mut t =>
+        let batch = gen_batch(mut t)
+        let res = process_silver(move batch, silver_sip_key_a())
+        if res.raw_count != res.deduplicated_count + res.duplicate_count {
+            return false
+        }
+        if res.valid.len() + res.quarantined.len() != res.deduplicated_count {
+            return false
+        }
+        for row in res.valid {
+            if row.permit_num.is_empty() || row.status_current.is_empty() {
+                return false
+            }
+            if row.community_name.is_empty() || std.text.eq_ignore_ascii_case(row.community_name, "N/A") {
+                return false
+            }
+            if row.permit_class.is_empty() || std.text.eq_ignore_ascii_case(row.permit_class, "N/A") {
+                return false
+            }
+            if row.issued_day is .Some(id) && id < row.applied_day {
+                return false
+            }
+            if row.completed_day is .Some(cd) {
+                if cd < row.applied_day {
+                    return false
+                }
+                if row.issued_day is .Some(id) && cd < id {
+                    return false
+                }
+            }
+            if row.est_project_cost is .Some(cost) {
+                let cents: i64 = cost
+                if cents < 0 {
+                    return false
+                }
+            }
+        }
+        true
+    }
+}
+
+test "property deduplicate_raw is idempotent" {
+    verify.property(seed: 99123, trials: 200) { mut t =>
+        let batch = gen_batch(mut t)
+        let once = deduplicate_raw(move batch, silver_sip_key_a())
+        let snap = once.clone()
+        let twice = deduplicate_raw(move once, silver_sip_key_b())
+        twice == snap
+    }
+}
+
+test "property missing estprojectcost is never coerced to zero" {
+    verify.property(seed: 55101, trials: 200) { mut t =>
+        let n = t.pick(12)
+        let batch: Vec<RawPermit> = []
+        for _ in 0..n {
+            let cost: Option<str> = if t.bool() { .None } else { .Some("   ") }
+            batch.push(RawPermit { estprojectcost: cost, ..gen_raw_permit(mut t) })
+        }
+        let res = process_silver(move batch, silver_sip_key_a())
+        for row in res.valid {
+            if row.est_project_cost is .Some(_) {
+                return false
+            }
+        }
+        true
+    }
+}

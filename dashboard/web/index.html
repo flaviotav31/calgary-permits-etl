@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building Permits — Calgary</title>
+<style>
+  * { box-sizing: border-box }
+  :root {
+    color-scheme: light;
+    font: 500 14px/1.45 system-ui, sans-serif;
+    color: #0F172A;
+    background: #F8FAFC;
+  }
+  html, body { height: 100%; margin: 0; background: #F8FAFC; color: #0F172A }
+  .shell {
+    max-width: 1320px; height: 100dvh; margin: 0 auto; padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+    flex: 0 0 auto;
+  }
+  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .btn {
+    appearance: none; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A;
+    font: 600 13px/1 system-ui, sans-serif; padding: 7px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .btn:hover { background: #F1F5F9 }
+  .btn:focus-visible { outline: 2px solid #0369A1; outline-offset: 2px }
+  .btn-primary { border-color: #0369A1; background: #0369A1; color: #FFFFFF }
+  .btn-primary:hover { background: #075985 }
+  .lang-switch {
+    display: inline-flex; padding: 2px; gap: 2px;
+    background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 6px;
+  }
+  .lang-btn {
+    appearance: none; border: 0; background: transparent; color: #475569;
+    font: 600 12px/1 system-ui, sans-serif; padding: 5px 9px; border-radius: 4px; cursor: pointer;
+  }
+  .lang-btn:hover { color: #0F172A; background: #FFFFFF }
+  .lang-btn.active { background: #0369A1; color: #FFFFFF }
+  .lang-btn:focus-visible { outline: 2px solid #0369A1; outline-offset: 1px }
+  .sr-only-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #load-status { font: 500 12px/1.3 system-ui, sans-serif; color: #475569; font-variant-numeric: tabular-nums }
+  #load-status.err { color: #C52B30 }
+  #surface {
+    position: relative; width: 100%; flex: 1 1 auto; min-height: 440px; overflow: hidden;
+    background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+    user-select: none; touch-action: none;
+  }
+  canvas, #access, #access-overlay, :is(#access, #access-overlay) button {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  /* Override: dark text on transparent mirror input (single border drawn by pkg/ui) */
+  :is(#access, #access-overlay) input {
+    color: #0F172A;
+    caret-color: #0369A1;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font: 500 13px system-ui, sans-serif;
+  }
+  :is(#access, #access-overlay) input::placeholder { color: #64748B }
+  :is(#access, #access-overlay) button:focus-visible { outline: 2px solid #0369A1; outline-offset: -2px }
+  #error { color: #C52B30; font-size: 13px; margin: 0 }
+  @media (max-width: 767px) {
+    .shell { padding: 8px 10px; gap: 6px }
+    .toolbar { padding: 8px 10px; gap: 8px }
+    #load-status { width: 100% }
+  }
+</style>
+<div class="shell">
+  <div class="toolbar">
+    <div class="actions">
+      <button type="button" id="reload-btn" class="btn btn-primary">Reload</button>
+      <label class="btn" id="file-label" for="file-input">Load local JSON</label>
+      <input type="file" id="file-input" class="sr-only-input" accept=".json,application/json">
+    </div>
+    <div class="toolbar-right">
+      <span id="load-status" role="status">Initializing dashboard...</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" id="lang-en" class="lang-btn active" aria-pressed="true">EN</button>
+        <button type="button" id="lang-pt" class="lang-btn" aria-pressed="false">PT</button>
+      </div>
+    </div>
+  </div>
+  <div id="surface" data-autostart="false" data-height="auto" role="group" aria-label="Calgary Building Permits Dashboard">
+    <canvas id="back" aria-hidden="true"></canvas>
+    <canvas id="labels" aria-hidden="true"></canvas>
+    <div id="access"></div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+</div>
+<script type="module">
+  import { start } from './host.js'
+  import { MAX_REPORT_JSON_BYTES } from './window.js'
+
+  const STORAGE_KEY = 'calgary_lang'
+  const COPY = {
+    en: {
+      title: 'Building Permits — Calgary',
+      aria: 'Calgary Building Permits Dashboard',
+      reload: 'Reload',
+      loadLocal: 'Load local JSON',
+      init: 'Initializing dashboard...',
+      loading: 'Loading /api/report.json...',
+      loaded: (src, size) => `Report loaded: ${src} (${size})`,
+      rejected: src => `Report rejected: ${src}`,
+      notFound: 'No report available at /api/report.json. Use Load local JSON.',
+      httpErr: code => `HTTP error ${code}`,
+      tooLarge: size => `File exceeds 16 MB (${size}).`,
+      wasmErr: msg => `Failed to send JSON to Wasm: ${msg}`,
+      bootErr: msg => `Failed to start Wasm: ${msg}`,
+      netErr: msg => `Network error loading report: ${msg}`,
+    },
+    pt: {
+      title: 'Alvarás de Construção — Calgary',
+      aria: 'Dashboard de Alvarás de Construção de Calgary',
+      reload: 'Recarregar',
+      loadLocal: 'Carregar JSON local',
+      init: 'Inicializando dashboard...',
+      loading: 'Carregando /api/report.json...',
+      loaded: (src, size) => `Relatório carregado: ${src} (${size})`,
+      rejected: src => `Relatório recusado: ${src}`,
+      notFound: 'Nenhum relatório disponível em /api/report.json. Use Carregar JSON local.',
+      httpErr: code => `Falha HTTP ${code}`,
+      tooLarge: size => `Arquivo acima de 16 MB (${size}).`,
+      wasmErr: msg => `Erro ao enviar JSON ao Wasm: ${msg}`,
+      bootErr: msg => `Falha ao iniciar Wasm: ${msg}`,
+      netErr: msg => `Erro de rede ao carregar relatório: ${msg}`,
+    },
+  }
+
+  const readInitialLang = () => {
+    const param = new URLSearchParams(window.location.search).get('lang')
+    if (param === 'en' || param === 'pt') return param
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved === 'en' || saved === 'pt') return saved
+    } catch {}
+    return 'en'
+  }
+
+  let currentLang = readInitialLang()
+  let lastStatusState = { kind: 'init', isErr: false }
+
+  const statusEl = document.getElementById('load-status')
+  const reloadBtn = document.getElementById('reload-btn')
+  const fileLabel = document.getElementById('file-label')
+  const surfaceEl = document.getElementById('surface')
+  const btnEn = document.getElementById('lang-en')
+  const btnPt = document.getElementById('lang-pt')
+
+  const renderStatus = () => {
+    const c = COPY[currentLang]
+    const st = lastStatusState
+    let text = c.init
+    if (st.kind === 'loading') text = c.loading
+    else if (st.kind === 'loaded') text = c.loaded(st.src, st.size)
+    else if (st.kind === 'rejected') text = c.rejected(st.src)
+    else if (st.kind === 'notFound') text = c.notFound
+    else if (st.kind === 'httpErr') text = c.httpErr(st.code)
+    else if (st.kind === 'tooLarge') text = c.tooLarge(st.size)
+    else if (st.kind === 'wasmErr') text = c.wasmErr(st.msg)
+    else if (st.kind === 'bootErr') text = c.bootErr(st.msg)
+    else if (st.kind === 'netErr') text = c.netErr(st.msg)
+    statusEl.textContent = text
+    statusEl.classList.toggle('err', !!st.isErr)
+  }
+
+  const setStatusState = state => {
+    lastStatusState = state
+    renderStatus()
+  }
+
+  const formatBytes = bytes => {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`
+    return `${(bytes / 1048576).toFixed(1)} MB`
+  }
+
+  const applyToolbarLang = lang => {
+    currentLang = lang === 'pt' ? 'pt' : 'en'
+    const c = COPY[currentLang]
+    document.documentElement.lang = currentLang
+    document.title = c.title
+    surfaceEl.setAttribute('aria-label', c.aria)
+    reloadBtn.textContent = c.reload
+    fileLabel.textContent = c.loadLocal
+    btnEn.classList.toggle('active', currentLang === 'en')
+    btnPt.classList.toggle('active', currentLang === 'pt')
+    btnEn.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false')
+    btnPt.setAttribute('aria-pressed', currentLang === 'pt' ? 'true' : 'false')
+    try { localStorage.setItem(STORAGE_KEY, currentLang) } catch {}
+    try {
+      const u = new URL(window.location.href)
+      u.searchParams.set('lang', currentLang)
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash)
+    } catch {}
+    renderStatus()
+  }
+
+  applyToolbarLang(currentLang)
+
+  let app
+  try {
+    app = await start({ wasmUrl: 'dashboard.wasm' })
+    app.setLang(currentLang)
+  } catch (err) {
+    setStatusState({ kind: 'bootErr', msg: err?.message ?? String(err), isErr: true })
+    throw err
+  }
+
+  const switchLang = lang => {
+    applyToolbarLang(lang)
+    if (app) app.setLang(currentLang)
+  }
+
+  btnEn.addEventListener('click', () => switchLang('en'))
+  btnPt.addEventListener('click', () => switchLang('pt'))
+
+  const applyBytes = (bytes, sourceLabel) => {
+    if (bytes.byteLength > MAX_REPORT_JSON_BYTES) {
+      setStatusState({ kind: 'tooLarge', size: formatBytes(bytes.byteLength), isErr: true })
+      return
+    }
+    try {
+      const ok = app.loadReportJson(bytes)
+      setStatusState(
+        ok
+          ? { kind: 'loaded', src: sourceLabel, size: formatBytes(bytes.byteLength), isErr: false }
+          : { kind: 'rejected', src: sourceLabel, isErr: true },
+      )
+    } catch (err) {
+      setStatusState({ kind: 'wasmErr', msg: err?.message ?? String(err), isErr: true })
+    }
+  }
+
+  const fetchLive = async () => {
+    setStatusState({ kind: 'loading', isErr: false })
+    try {
+      const resp = await fetch('/api/report.json', { cache: 'no-store' })
+      if (!resp.ok) {
+        setStatusState(
+          resp.status === 404
+            ? { kind: 'notFound', isErr: true }
+            : { kind: 'httpErr', code: resp.status, isErr: true },
+        )
+        return
+      }
+      const clHeader = resp.headers.get('content-length')
+      const contentLen = clHeader !== null ? Number(clHeader) : NaN
+      if (Number.isFinite(contentLen) && contentLen > MAX_REPORT_JSON_BYTES) {
+        setStatusState({ kind: 'tooLarge', size: formatBytes(contentLen), isErr: true })
+        return
+      }
+      applyBytes(new Uint8Array(await resp.arrayBuffer()), '/api/report.json')
+    } catch (err) {
+      setStatusState({ kind: 'netErr', msg: err?.message ?? String(err), isErr: true })
+    }
+  }
+
+  reloadBtn.addEventListener('click', fetchLive)
+  document.getElementById('file-input').addEventListener('change', async e => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > MAX_REPORT_JSON_BYTES) {
+      setStatusState({ kind: 'tooLarge', size: formatBytes(file.size), isErr: true })
+      return
+    }
+    applyBytes(new Uint8Array(await file.arrayBuffer()), file.name)
+  })
+
+  await fetchLive()
+</script>
+</html>

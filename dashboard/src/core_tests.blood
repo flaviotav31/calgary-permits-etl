@@ -1,0 +1,584 @@
+namespace calgary_dashboard
+
+priv fn sample_live_report_json() -> str {
+    r#"{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-31T05:55:46.453954893Z",
+    "base_url": "https://data.calgary.ca/resource/c2es-76ed.json",
+    "transport": "curl",
+    "since": "2026-01-01",
+    "limit": 500,
+    "pages_requested": 3,
+    "pages_fetched": 3
+  },
+  "counts": {
+    "raw_fetched": 1500,
+    "deduplicated": 1500,
+    "duplicates_removed": 0,
+    "valid": 1500,
+    "quarantined": 0
+  },
+  "gold": {
+    "total_valid_permits": 1500,
+    "total_cost_populated": 1213,
+    "total_cost_cents": 62547584782,
+    "min_cost_cents": 100,
+    "avg_cost_cents": 51564373,
+    "max_cost_cents": 11000000000,
+    "total_issued_permits": 238,
+    "avg_lead_time_days": 10.87,
+    "by_community": [
+      {
+        "name": "LIVINGSTON",
+        "total_permits": 45,
+        "by_status": [
+          { "status": "In Review", "count": 32 },
+          { "status": "Issued Permit", "count": 13 }
+        ],
+        "cost_populated_count": 45,
+        "total_cost_cents": 1395452446,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 31010054,
+        "max_cost_cents": 111718948,
+        "issued_count": 5,
+        "avg_lead_time_days": 19.4
+      },
+      {
+        "name": "PINE CREEK",
+        "total_permits": 43,
+        "by_status": [
+          { "status": "In Review", "count": 43 }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "BELTLINE",
+        "total_permits": 20,
+        "by_status": [
+          { "status": "Completed", "count": 20 }
+        ],
+        "cost_populated_count": 20,
+        "total_cost_cents": 4500000000,
+        "min_cost_cents": 1000000,
+        "avg_cost_cents": 225000000,
+        "max_cost_cents": 900000000,
+        "issued_count": 20,
+        "avg_lead_time_days": 5.25
+      }
+    ],
+    "by_permit_class": [
+      {
+        "name": "9999 Online",
+        "total_permits": 226,
+        "by_status": [
+          { "status": "Issued Permit", "count": 226 }
+        ],
+        "cost_populated_count": 226,
+        "total_cost_cents": 950000000,
+        "min_cost_cents": 1000,
+        "avg_cost_cents": 4203540,
+        "max_cost_cents": 15000000,
+        "issued_count": 226,
+        "avg_lead_time_days": 3.5
+      }
+    ]
+  },
+  "quarantine": {
+    "total": 0,
+    "by_reason": [],
+    "records": []
+  }
+}"#
+}
+
+priv fn sample_quarantine_report_json() -> str {
+    r#"{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-31T06:00:00Z",
+    "base_url": "https://data.calgary.ca/resource/c2es-76ed.json",
+    "transport": "curl",
+    "since": null,
+    "limit": 50,
+    "pages_requested": 1,
+    "pages_fetched": 1
+  },
+  "counts": {
+    "raw_fetched": 7,
+    "deduplicated": 7,
+    "duplicates_removed": 0,
+    "valid": 4,
+    "quarantined": 3
+  },
+  "gold": {
+    "total_valid_permits": 4,
+    "total_cost_populated": 0,
+    "total_cost_cents": 0,
+    "min_cost_cents": null,
+    "avg_cost_cents": null,
+    "max_cost_cents": null,
+    "total_issued_permits": 0,
+    "avg_lead_time_days": null,
+    "by_community": [],
+    "by_permit_class": []
+  },
+  "quarantine": {
+    "total": 3,
+    "by_reason": [
+      { "reason": "negative_cost", "count": 2 },
+      { "reason": "coordinate_out_of_calgary", "count": 1 }
+    ],
+    "records": [
+      { "permit_num": "BP-101", "reason": "negative_cost", "detail": "estprojectcost: -500" },
+      { "permit_num": "BP-102", "reason": "coordinate_out_of_calgary", "detail": "latitude: 0" },
+      { "permit_num": "BP-103", "reason": "negative_cost", "detail": "estprojectcost: -10" }
+    ]
+  }
+}"#
+}
+
+test "format_u64_grouped formats thousands cleanly" {
+    assert format_u64_grouped(0) == "0"
+    assert format_u64_grouped(999) == "999"
+    assert format_u64_grouped(1000) == "1,000"
+    assert format_u64_grouped(1500) == "1,500"
+    assert format_u64_grouped(625_475_847) == "625,475,847"
+}
+
+test "format_cad_exact and format_opt_cad_exact format thousands cents and missing values" {
+    assert format_cad_exact(0) == "CAD 0.00"
+    assert format_cad_exact(5) == "CAD 0.05"
+    assert format_cad_exact(1_395_452_446) == "CAD 13,954,524.46"
+    assert format_cad_exact(62_547_584_782) == "CAD 625,475,847.82"
+    assert format_cad_exact(-123_456) == "CAD -1,234.56"
+    assert format_opt_cad_exact(.None) == "n/a"
+    assert format_opt_cad_exact(.Some(100)) == "CAD 1.00"
+}
+
+test "format_cad_compact rounds half-up with K M B suffixes and rollover" {
+    assert format_cad_compact(75_000) == "CAD 750.00"
+    assert format_cad_compact(31_010_054) == "CAD 310.1K"
+    assert format_cad_compact(99_995_000) == "CAD 1.0M"
+    assert format_cad_compact(1_395_452_446) == "CAD 14.0M"
+    assert format_cad_compact(62_547_584_782) == "CAD 625.5M"
+    assert format_cad_compact(99_995_000_000) == "CAD 1.0B"
+    assert format_cad_compact(11_000_000_000) == "CAD 110.0M"
+    assert format_cad_compact(150_000_000_000) == "CAD 1.5B"
+    assert format_opt_cad_compact(.None) == "n/a"
+}
+
+test "format_timestamp_utc strips nanoseconds and formats UTC cleanly" {
+    assert format_timestamp_utc("2026-12-31T05:55:46.453954893Z") == "2026-12-31 05:55 UTC"
+    assert format_timestamp_utc("2026-12-31T06:00:00Z") == "2026-12-31 06:00 UTC"
+    assert format_timestamp_utc("custom") == "custom"
+}
+
+test "format_opt_lead_days formats two decimals and preserves None as n/a" {
+    assert format_opt_lead_days(.None) == "n/a"
+    assert format_opt_lead_days(.Some(0.0)) == "0.00 d"
+    assert format_opt_lead_days(.Some(19.4)) == "19.40 d"
+    assert format_opt_lead_days(.Some(10.87)) == "10.87 d"
+    assert format_opt_lead_days(.Some(-1.0)) == "n/a"
+    assert format_opt_lead_days(.Some(1_000_000.0)) == "n/a"
+}
+
+test "parse_report_json decodes live-shaped report and preserves missing metrics" {
+    let report = parse_report_json(sample_live_report_json())?
+    assert report.meta.schema_version == 1
+    assert report.meta.since == .Some("2026-01-01")
+    assert report.counts.valid == 1500
+    assert report.gold.total_cost_cents == 62_547_584_782
+    assert report.gold.avg_lead_time_days == .Some(10.87)
+    assert report.gold.by_community.len() == 3
+    assert report.gold.by_community[0].name == "LIVINGSTON"
+    assert report.gold.by_community[0].total_cost_cents == 1_395_452_446
+    assert report.gold.by_community[1].name == "PINE CREEK"
+    assert report.gold.by_community[1].cost_populated_count == 0
+    assert report.gold.by_community[1].min_cost_cents is .None
+    assert report.gold.by_community[1].avg_cost_cents is .None
+    assert report.gold.by_community[1].max_cost_cents is .None
+    assert report.gold.by_community[1].avg_lead_time_days is .None
+    assert report.gold.by_permit_class[0].name == "9999 Online"
+}
+
+test "parse_report_json decodes report with quarantine records and reasons" {
+    let report = parse_report_json(sample_quarantine_report_json())?
+    assert report.meta.since is .None
+    assert report.counts.quarantined == 3
+    assert report.quarantine.total == 3
+    assert report.quarantine.by_reason.len() == 2
+    assert report.quarantine.by_reason[0] == QuarantineReasonCount { reason: "negative_cost", count: 2 }
+    assert report.quarantine.records.len() == 3
+    assert report.quarantine.records[1].permit_num == "BP-102"
+}
+
+test "parse_report_json rejects unsupported schema_version malformed json and invalid metrics" {
+    let empty_err: ReportError = try {
+        let _ = parse_report_json("   ")?
+        ReportError.InvalidUtf8
+    } catch {
+        e => e,
+    }
+    assert empty_err == ReportError.EmptyPayload
+
+    let bad_json = try {
+        let _ = parse_report_json("{broken")?
+        false
+    } catch {
+        ReportError.InvalidJson { .. } => true,
+        ReportError.EmptyPayload => false,
+        ReportError.PayloadTooLarge { .. } => false,
+        ReportError.InvalidUtf8 => false,
+        ReportError.UnsupportedSchemaVersion { .. } => false,
+        ReportError.InvalidMetric { .. } => false,
+        ReportError.CardinalityLimitExceeded { .. } => false,
+    }
+    assert bad_json
+
+    let bad_schema_json = r#"{"meta":{"schema_version":2,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
+    let schema_err: ReportError = try {
+        let _ = parse_report_json(bad_schema_json)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert schema_err == ReportError.UnsupportedSchemaVersion { found: 2, expected: 1 }
+
+    let neg_cost_json = r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":1,"deduplicated":1,"duplicates_removed":0,"valid":1,"quarantined":0},"gold":{"total_valid_permits":1,"total_cost_populated":1,"total_cost_cents":-50,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
+    let metric_neg = try {
+        let _ = parse_report_json(neg_cost_json)?
+        false
+    } catch {
+        ReportError.InvalidMetric { .. } => true,
+        ReportError.EmptyPayload => false,
+        ReportError.PayloadTooLarge { .. } => false,
+        ReportError.InvalidUtf8 => false,
+        ReportError.InvalidJson { .. } => false,
+        ReportError.UnsupportedSchemaVersion { .. } => false,
+        ReportError.CardinalityLimitExceeded { .. } => false,
+    }
+    assert metric_neg
+
+    let bad_zero_cost_json = r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":1,"deduplicated":1,"duplicates_removed":0,"valid":1,"quarantined":0},"gold":{"total_valid_permits":1,"total_cost_populated":0,"total_cost_cents":0,"avg_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
+    let metric_zero = try {
+        let _ = parse_report_json(bad_zero_cost_json)?
+        false
+    } catch {
+        ReportError.InvalidMetric { .. } => true,
+        ReportError.EmptyPayload => false,
+        ReportError.PayloadTooLarge { .. } => false,
+        ReportError.InvalidUtf8 => false,
+        ReportError.InvalidJson { .. } => false,
+        ReportError.UnsupportedSchemaVersion { .. } => false,
+        ReportError.CardinalityLimitExceeded { .. } => false,
+    }
+    assert metric_zero
+
+    let bad_lead_json = r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":1,"deduplicated":1,"duplicates_removed":0,"valid":1,"quarantined":0},"gold":{"total_valid_permits":1,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"avg_lead_time_days":2.0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
+    let metric_lead = try {
+        let _ = parse_report_json(bad_lead_json)?
+        false
+    } catch {
+        ReportError.InvalidMetric { .. } => true,
+        ReportError.EmptyPayload => false,
+        ReportError.PayloadTooLarge { .. } => false,
+        ReportError.InvalidUtf8 => false,
+        ReportError.InvalidJson { .. } => false,
+        ReportError.UnsupportedSchemaVersion { .. } => false,
+        ReportError.CardinalityLimitExceeded { .. } => false,
+    }
+    assert metric_lead
+}
+
+test "parse_report_bytes rejects oversized payload above 16 MiB and invalid utf8" {
+    let empty_bytes: Vec<u8> = []
+    let empty_err: ReportError = try {
+        let _ = parse_report_bytes(empty_bytes)?
+        ReportError.InvalidUtf8
+    } catch {
+        e => e,
+    }
+    assert empty_err == ReportError.EmptyPayload
+
+    let bad_utf8: Vec<u8> = [255u8, 254u8, 253u8]
+    let utf8_err: ReportError = try {
+        let _ = parse_report_bytes(bad_utf8)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert utf8_err == ReportError.InvalidUtf8
+
+    let oversized = Vec.filled<u8>(MAX_REPORT_JSON_BYTES + 1, 32u8)
+    let size_err: ReportError = try {
+        let _ = parse_report_bytes(oversized)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert size_err == ReportError.PayloadTooLarge {
+        bytes: MAX_REPORT_JSON_BYTES + 1,
+        limit: MAX_REPORT_JSON_BYTES,
+    }
+}
+
+test "parse_report_json sanitizes control bytes in report strings" {
+    let raw = r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":1,"deduplicated":1,"duplicates_removed":0,"valid":1,"quarantined":1},"gold":{"total_valid_permits":1,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[{"name":"  MAY\u001bLAND   HEIGHTS\n","total_permits":1,"by_status":[{"status":"In\t\tReview","count":1}],"cost_populated_count":0,"total_cost_cents":0,"issued_count":0}],"by_permit_class":[]},"quarantine":{"total":1,"by_reason":[{"reason":"bad\u001breason","count":1}],"records":[{"permit_num":"BP\n1","reason":"bad\u001breason","detail":"x\u001by   z"}]}}"#
+    let report = parse_report_json(raw)?
+    assert report.gold.by_community[0].name == "MAYLAND HEIGHTS"
+    assert report.gold.by_community[0].by_status[0].status == "In Review"
+    assert report.quarantine.by_reason[0].reason == "badreason"
+    assert report.quarantine.records[0].permit_num == "BP 1"
+    assert report.quarantine.records[0].detail == "xy z"
+}
+
+test "parse_report_json rejects excessive group status and quarantine cardinality" {
+    let many_groups = std.text.with_capacity(600_000)
+    many_groups.push(r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":["#)
+    for i in 0..(MAX_GROUPS_PER_DIMENSION + 1) {
+        if i > 0 {
+            many_groups.push(",")
+        }
+        many_groups.push(r#"{"name":"G","total_permits":0,"by_status":[],"cost_populated_count":0,"total_cost_cents":0,"issued_count":0}"#)
+    }
+    many_groups.push(r#"],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#)
+    let groups_err: ReportError = try {
+        let _ = parse_report_json(many_groups)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert groups_err == ReportError.CardinalityLimitExceeded {
+        field: "by_community",
+        count: MAX_GROUPS_PER_DIMENSION + 1,
+        limit: MAX_GROUPS_PER_DIMENSION,
+    }
+
+    let many_statuses = std.text.with_capacity(32_000)
+    many_statuses.push(r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[{"name":"G","total_permits":0,"by_status":["#)
+    for i in 0..(MAX_STATUSES_PER_GROUP + 1) {
+        if i > 0 {
+            many_statuses.push(",")
+        }
+        many_statuses.push(r#"{"status":"S","count":0}"#)
+    }
+    many_statuses.push(r#"],"cost_populated_count":0,"total_cost_cents":0,"issued_count":0}],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#)
+    let status_err: ReportError = try {
+        let _ = parse_report_json(many_statuses)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert status_err == ReportError.CardinalityLimitExceeded {
+        field: "by_status",
+        count: MAX_STATUSES_PER_GROUP + 1,
+        limit: MAX_STATUSES_PER_GROUP,
+    }
+
+    let many_records = std.text.with_capacity(600_000)
+    many_records.push(r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":["#)
+    for i in 0..(MAX_QUARANTINE_RECORDS + 1) {
+        if i > 0 {
+            many_records.push(",")
+        }
+        many_records.push(r#"{"permit_num":"P","reason":"R","detail":"D"}"#)
+    }
+    many_records.push(r#"]}}"#)
+    let q_err: ReportError = try {
+        let _ = parse_report_json(many_records)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert q_err == ReportError.CardinalityLimitExceeded {
+        field: "quarantine.records",
+        count: MAX_QUARANTINE_RECORDS + 1,
+        limit: MAX_QUARANTINE_RECORDS,
+    }
+}
+
+test "update loads valid report auto-selects top group and transitions to error on bad json" {
+    let s = State.new()
+    assert s.status == LoadStatus.Empty
+    assert s.report is .None
+    assert s.selected_group is .None
+
+    update(mut s, .LoadReportJson { raw: sample_live_report_json() })
+    assert s.status == LoadStatus.Ready
+    assert s.selected_group == .Some("LIVINGSTON")
+    let .Some(det) = selected_group_detail(s) else { assert false; return }
+    assert det.name == "LIVINGSTON"
+    assert det.total_permits == 45
+
+    update(mut s, .LoadReportJson { raw: "{not-json" })
+    assert s.report is .None
+    assert s.selected_group is .None
+    let is_err = match s.status {
+        .Error { .. } => true,
+        .Empty => false,
+        .Ready => false,
+    }
+    assert is_err
+
+    update(mut s, .LoadReportFailed { message: "Erro de rede\n" })
+    assert s.status == LoadStatus.Error { message: "Erro de rede" }
+}
+
+test "visible_groups filters case-insensitively switches tabs and reconciles selection" {
+    let s = State.new()
+    update(mut s, .LoadReportJson { raw: sample_live_report_json() })
+
+    update(mut s, .SetSearch("pine"))
+    let filtered = visible_groups(s)
+    assert filtered.len() == 1
+    assert filtered[0].name == "PINE CREEK"
+    assert s.selected_group == .Some("PINE CREEK")
+
+    update(mut s, .ClearSearch)
+    assert visible_groups(s).len() == 3
+
+    update(mut s, .SelectRow("BELTLINE"))
+    assert s.selected_group == .Some("BELTLINE")
+
+    update(mut s, .SelectTab(.PermitClasses))
+    let classes = visible_groups(s)
+    assert classes.len() == 1
+    assert classes[0].name == "9999 Online"
+    assert s.selected_group == .Some("9999 Online")
+
+    update(mut s, .ClearSelection)
+    assert selected_group_detail(s) is .None
+}
+
+test "visible_groups sorts by volume total cost and lead time keeping missing lead time last" {
+    let s = State.new()
+    update(mut s, .LoadReportJson { raw: sample_live_report_json() })
+
+    let by_vol = visible_groups(s)
+    assert by_vol[0].name == "LIVINGSTON"
+    assert by_vol[1].name == "PINE CREEK"
+    assert by_vol[2].name == "BELTLINE"
+
+    update(mut s, .ToggleSort(.TotalCost))
+    let by_cost_desc = visible_groups(s)
+    assert by_cost_desc[0].name == "BELTLINE"
+    assert by_cost_desc[1].name == "LIVINGSTON"
+    assert by_cost_desc[2].name == "PINE CREEK"
+
+    update(mut s, .ToggleSort(.TotalCost))
+    let by_cost_asc = visible_groups(s)
+    assert by_cost_asc[0].name == "PINE CREEK"
+    assert by_cost_asc[1].name == "LIVINGSTON"
+    assert by_cost_asc[2].name == "BELTLINE"
+
+    update(mut s, .ToggleSort(.AvgLeadTime))
+    let by_lead_desc = visible_groups(s)
+    assert by_lead_desc[0].name == "LIVINGSTON"
+    assert by_lead_desc[1].name == "BELTLINE"
+    assert by_lead_desc[2].name == "PINE CREEK"
+
+    update(mut s, .ToggleSort(.AvgLeadTime))
+    let by_lead_asc = visible_groups(s)
+    assert by_lead_asc[0].name == "BELTLINE"
+    assert by_lead_asc[1].name == "LIVINGSTON"
+    assert by_lead_asc[2].name == "PINE CREEK"
+}
+
+test "visible_quarantine_records filters across permit_num reason and detail" {
+    let s = State.new()
+    update(mut s, .LoadReportJson { raw: sample_quarantine_report_json() })
+    update(mut s, .SelectTab(.Quarantine))
+    assert visible_quarantine_records(s).len() == 3
+
+    update(mut s, .SetSearch("bp-102"))
+    let by_id = visible_quarantine_records(s)
+    assert by_id.len() == 1
+    assert by_id[0].reason == "coordinate_out_of_calgary"
+
+    update(mut s, .SetSearch("negative_cost"))
+    assert visible_quarantine_records(s).len() == 2
+
+    update(mut s, .SetSearch("-500"))
+    let by_detail = visible_quarantine_records(s)
+    assert by_detail.len() == 1
+    assert by_detail[0].permit_num == "BP-101"
+}
+
+test "top_chart_bars ranks descending by volume or cost computes ratios and handles zero totals" {
+    let s = State.new()
+    update(mut s, .LoadReportJson { raw: sample_live_report_json() })
+    update(mut s, .SetChartMetric(.TotalCost))
+    let groups = visible_groups(s)
+
+    let cost_bars = top_chart_bars(groups, s.chart_metric, 2)
+    assert cost_bars.len() == 2
+    assert cost_bars[0].label == "BELTLINE"
+    assert cost_bars[0].value_label == "CAD 45.0M"
+    assert cost_bars[0].ratio == 1.0
+    assert cost_bars[1].label == "LIVINGSTON"
+    assert cost_bars[1].value_label == "CAD 14.0M"
+    assert cost_bars[1].ratio > 0.30 && cost_bars[1].ratio < 0.32
+
+    let vol_bars = top_chart_bars(groups, .Volume, 10)
+    assert vol_bars.len() == 3
+    assert vol_bars[0].label == "LIVINGSTON"
+    assert vol_bars[0].value_label == "45"
+    assert vol_bars[0].ratio == 1.0
+
+    let zero_group = GroupAggregate {
+        name: "EMPTY",
+        total_permits: 0,
+        by_status: [],
+        cost_populated_count: 0,
+        total_cost_cents: 0,
+        issued_count: 0,
+    }
+    let zero_bars = top_chart_bars([zero_group], .Volume, 5)
+    assert zero_bars.len() == 1
+    assert zero_bars[0].ratio == 0.0
+    assert zero_bars[0].value_label == "0"
+}
+
+test "state defaults to English and refreshes localized report errors on SetLang" {
+    let s = State.new()
+    assert s.lang == Lang.En
+
+    update(mut s, .LoadReportJson { raw: "{broken" })
+    let en_ok = match s.status {
+        .Error { message } => message.contains("Invalid JSON"),
+        .Empty => false,
+        .Ready => false,
+    }
+    assert en_ok
+
+    update(mut s, .SetLang(.Pt))
+    assert s.lang == Lang.Pt
+    let pt_ok = match s.status {
+        .Error { message } => message.contains("JSON inválido"),
+        .Empty => false,
+        .Ready => false,
+    }
+    assert pt_ok
+
+    update(mut s, .SetLang(.En))
+    assert s.lang == Lang.En
+    let en_again = match s.status {
+        .Error { message } => message.contains("Invalid JSON"),
+        .Empty => false,
+        .Ready => false,
+    }
+    assert en_again
+
+    update(mut s, .LoadReportFailed { message: "" })
+    assert s.status == LoadStatus.Error { message: "Failed to load report." }
+    update(mut s, .SetLang(.Pt))
+    update(mut s, .LoadReportFailed { message: "" })
+    assert s.status == LoadStatus.Error { message: "Falha ao carregar relatório." }
+}

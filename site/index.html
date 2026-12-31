@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Calgary Building Permits ETL — 100% Blood + WebAssembly</title>
+  <meta name="description" content="Case study of a data engineering pipeline (Bronze, Silver, Gold) and zero-import WebAssembly dashboard written in pure Blood v0.0.28 over City of Calgary open data.">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./i18n.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">calgary-permits-etl</a>
+      <nav class="top-nav" aria-label="Primary navigation" data-i18n-aria-label="nav.aria">
+        <a href="#preview" data-i18n="nav.preview">Preview</a>
+        <a href="#architecture" data-i18n="nav.architecture">Architecture</a>
+        <a href="#decisions" data-i18n="nav.decisions">ADRs</a>
+        <a href="#findings" data-i18n="nav.findings">Findings</a>
+        <a href="#quality" data-i18n="nav.quality">Security</a>
+        <a href="./app/?lang=en" class="nav-cta" data-app-link data-i18n="nav.dashboard">Wasm Dashboard</a>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.aria">
+          <button type="button" id="lang-en" class="lang-btn active" aria-pressed="true">EN</button>
+          <button type="button" id="lang-pt" class="lang-btn" aria-pressed="false">PT</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <h1 data-i18n="hero.title">Calgary Building Permits ETL &mdash; 100% Blood + WebAssembly</h1>
+        <p class="hero-subtitle">
+          <span data-i18n="hero.sub1">A hands-on data engineering experiment in a pre-alpha systems language (</span><code>anomalyco/blood v0.0.28</code><span data-i18n="hero.sub2">): paginated ingestion from Calgary's open building permits API, strict validation and quarantine without silent coercion, columnar aggregation with </span><code>@derive(std.SoA)</code><span data-i18n="hero.sub3">, and an interactive dashboard compiled to zero-import WebAssembly with zero JavaScript frameworks.</span>
+        </p>
+
+        <div class="hero-actions">
+          <a href="./app/?lang=en" class="btn btn-primary" data-app-link data-i18n="hero.cta_app">Open Interactive Dashboard (Wasm)</a>
+          <a href="https://github.com/flaviotav31/calgary-permits-etl" class="btn" rel="noopener" data-i18n="hero.cta_repo">Code &amp; ADRs on GitHub</a>
+        </div>
+
+        <ul class="metrics-strip" aria-label="Verified project metrics" data-i18n-aria-label="metrics.aria">
+          <li>
+            <span class="metric-label" data-i18n="m1.label">Toolchain</span>
+            <span class="metric-value">Blood v0.0.28</span>
+          </li>
+          <li>
+            <span class="metric-label" data-i18n="m2.label">Automated tests</span>
+            <span class="metric-value metric-ok" data-i18n="m2.value">67/67 tests</span>
+          </li>
+          <li>
+            <span class="metric-label" data-i18n="m3.label">Wasm bundle</span>
+            <span class="metric-value" data-i18n="m3.value">807 KB / 0 imports</span>
+          </li>
+          <li>
+            <span class="metric-label" data-i18n="m4.label">Static analysis</span>
+            <span class="metric-value metric-ok">0 lint</span>
+          </li>
+          <li>
+            <span class="metric-label" data-i18n="m5.label">Live sample</span>
+            <span class="metric-value" data-i18n="m5.value">1,500 permits</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="preview" class="section">
+      <div class="container">
+        <h2 data-i18n="preview.title">Dashboard Preview</h2>
+        <p class="section-lead">
+          <span data-i18n="preview.lead1">Real captures of the </span><code>pkg/ui</code><span data-i18n="preview.lead2"> dashboard running as WebAssembly in the browser over Calgary's live report (</span><code>schema_version: 1</code><span data-i18n="preview.lead3">, 236 communities, 65 permit classes, and CAD 625.5M in reported project cost).</span>
+        </p>
+
+        <div class="preview-grid">
+          <figure class="shot-frame">
+            <div class="shot-canvas">
+              <img
+                src="./assets/dashboard-desktop.png"
+                alt="Desktop dashboard at 1280px showing KPI strip, full-width Top 10 horizontal bars, sortable table with exact CAD, and Mahogany detail panel"
+                data-i18n-alt="preview.desktop_alt"
+                width="1280"
+                height="860"
+                loading="lazy"
+              >
+            </div>
+            <figcaption>
+              <strong data-i18n="preview.desktop_strong">Desktop (&ge; 1024px):</strong>
+              <span data-i18n="preview.desktop_body1"> horizontal KPI strip, Calgary Civic Blue (</span><code>#0369A1</code><span data-i18n="preview.desktop_body2">) tabs, full-width Top 10 Ranking, and side-by-side sortable table and detail panel with exact </span><code>CAD</code><span data-i18n="preview.desktop_body3"> amounts.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-frame shot-mobile">
+            <div class="shot-canvas">
+              <img
+                src="./assets/dashboard-mobile.png"
+                alt="Stacked mobile dashboard showing Top 10 Ranking, Moraine detail panel directly underneath, and compact table with Vol. (desc)"
+                data-i18n-alt="preview.mobile_alt"
+                width="390"
+                height="844"
+                loading="lazy"
+              >
+            </div>
+            <figcaption>
+              <strong data-i18n="preview.mobile_strong">Mobile (&lt; 768px):</strong>
+              <span data-i18n="preview.mobile_body1"> single touch-scrollable stack with the detail panel directly below the Top 10 Ranking and compact table amounts (</span><code>CAD 14.0M</code><span data-i18n="preview.mobile_body2">).</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="container">
+        <h2 data-i18n="arch.title">Pipeline Architecture</h2>
+        <p class="section-lead" data-i18n="arch.lead">
+          Explicit layered separation across three independent Blood packages, isolating network, clock, randomness, and filesystem behind typed effects so the entire test suite runs deterministically offline.
+        </p>
+
+        <div class="diagram-panel">
+          <svg
+            class="arch-svg"
+            viewBox="0 0 960 210"
+            role="img"
+            aria-labelledby="arch-svg-title arch-svg-desc"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <title id="arch-svg-title" data-i18n="svg.title">calgary-permits-etl data flow</title>
+            <desc id="arch-svg-desc" data-i18n="svg.desc">Open Calgary SODA2 API feeds Bronze PermitApi, Silver deduplication and quarantine, Gold std.SoA and SecureMap aggregation, atomic JSON v1 contract, and pkg/ui WebAssembly dashboard.</desc>
+
+            <rect x="10" y="54" width="136" height="98" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="78" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Open Calgary</text>
+            <text x="78" y="108" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#334155">SODA2 API</text>
+            <text x="78" y="130" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#475569">c2es-76ed.json</text>
+
+            <line x1="146" y1="103" x2="170" y2="103" stroke="#0369A1" stroke-width="2"/>
+            <polygon points="170,98 180,103 170,108" fill="#0369A1"/>
+
+            <rect x="180" y="54" width="130" height="98" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="245" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Bronze</text>
+            <text x="245" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#0369A1">PermitApi</text>
+            <text x="245" y="126" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="500" fill="#475569">Curl | Http | Fixture</text>
+            <text x="245" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569" data-i18n="svg.bronze_sub">SoQL pagination</text>
+
+            <line x1="310" y1="103" x2="334" y2="103" stroke="#0369A1" stroke-width="2"/>
+            <polygon points="334,98 344,103 334,108" fill="#0369A1"/>
+
+            <rect x="344" y="42" width="150" height="122" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="419" y="74" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Silver</text>
+            <text x="419" y="95" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Dedup (permitnum)</text>
+            <text x="419" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#334155" data-i18n="svg.silver_norm">Normalization</text>
+            <text x="419" y="133" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">CadCents | Coords</text>
+            <text x="419" y="151" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#C52B30" data-i18n="svg.silver_quar">+ Explicit quarantine</text>
+
+            <line x1="494" y1="103" x2="518" y2="103" stroke="#0369A1" stroke-width="2"/>
+            <polygon points="518,98 528,103 518,108" fill="#0369A1"/>
+
+            <rect x="528" y="54" width="136" height="98" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="596" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Gold</text>
+            <text x="596" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#0369A1">std.SoA</text>
+            <text x="596" y="125" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#334155">SecureMap (SipKey)</text>
+            <text x="596" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569" data-i18n="svg.gold_sub">Checked i64 sums</text>
+
+            <line x1="664" y1="103" x2="688" y2="103" stroke="#0369A1" stroke-width="2"/>
+            <polygon points="688,98 698,103 688,108" fill="#0369A1"/>
+
+            <rect x="698" y="54" width="110" height="98" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="753" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">JSON v1</text>
+            <text x="753" y="108" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">write_atomic</text>
+            <text x="753" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#334155" data-i18n="svg.json_sub">+ stdout table</text>
+
+            <line x1="808" y1="103" x2="826" y2="103" stroke="#0369A1" stroke-width="2"/>
+            <polygon points="826,98 836,103 826,108" fill="#0369A1"/>
+
+            <rect x="836" y="42" width="114" height="122" rx="8" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
+            <text x="893" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Dashboard</text>
+            <text x="893" y="99" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#E0F2FE">pkg/ui</text>
+            <text x="893" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#E0F2FE">Wasm32</text>
+            <text x="893" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#CBD5E1">IMPORTS: 0</text>
+            <text x="893" y="154" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#CBD5E1">807 KB (--opt z)</text>
+          </svg>
+        </div>
+
+        <div class="packages-row">
+          <div class="package-item">
+            <h3>CLI ETL (<code>package.blood</code>)</h3>
+            <p>
+              <span data-i18n="pkg1.p1">Paginated ingestion, refined types (</span><code>PageLimit</code>, <code>PageCount</code>, <code>CadCents</code><span data-i18n="pkg1.p2">, coordinates), typed effects (</span><code>PermitApi</code>, <code>Fs</code>, <code>Clock</code>, <code>Random</code><span data-i18n="pkg1.p3">), and atomic JSON v1 export.</span>
+            </p>
+          </div>
+          <div class="package-item">
+            <h3><span data-i18n="pkg2.title">Wasm Dashboard</span> (<code>dashboard/</code>)</h3>
+            <p>
+              <span data-i18n="pkg2.p1">Isolated manifest with </span><code>caps: []</code><span data-i18n="pkg2.p2">. Compiles core logic and </span><code>pkg/ui</code><span data-i18n="pkg2.p3"> views into a zero-import </span><code>dashboard.wasm</code><span data-i18n="pkg2.p4"> with strict JSON parsing, filters, sorting, detail panel, and live </span><code>EN | PT</code><span data-i18n="pkg2.p5"> switching.</span>
+            </p>
+          </div>
+          <div class="package-item">
+            <h3><span data-i18n="pkg3.title">Loopback Server</span> (<code>dashboard/server/</code>)</h3>
+            <p>
+              <span data-i18n="pkg3.p1">Optional native </span><code>pkg/http</code><span data-i18n="pkg3.p2"> server bound to </span><code>127.0.0.1</code><span data-i18n="pkg3.p3">, with a fixed 11-route </span><code>GET</code><span data-i18n="pkg3.p4"> allowlist, </span><code>Host</code><span data-i18n="pkg3.p5"> validation, </span><code>Fs.stat &lt;= 16 MiB</code><span data-i18n="pkg3.p6">, and security hardening headers.</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="decisions" class="section">
+      <div class="container">
+        <h2 data-i18n="adr.title">Engineering Decisions (6 ADRs)</h2>
+        <p class="section-lead">
+          <span data-i18n="adr.lead1">Every durable trade-off was recorded in </span><code>docs/adr/</code><span data-i18n="adr.lead2"> before implementation.</span>
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ADR</th>
+                <th data-i18n="adr.col_decision">Decision</th>
+                <th data-i18n="adr.col_why">Rationale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="adr-id">0001</td>
+                <td class="adr-title"><span data-i18n="adr1.t">Isolated transport via</span> <code>service PermitApi</code></td>
+                <td><span data-i18n="adr1.d1">Three swappable layers: </span><code>Curl</code><span data-i18n="adr1.d2"> (argv list without shell, TLS 1.2), </span><code>Http</code><span data-i18n="adr1.d3"> (native </span><code>pkg/http</code><span data-i18n="adr1.d4">), and offline </span><code>Fixture</code><span data-i18n="adr1.d5"> for deterministic tests.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0002</td>
+                <td class="adr-title" data-i18n="adr2.t">Native toolchain &amp; incremental checks</td>
+                <td><span data-i18n="adr2.d1">Uses local </span><code>blood 0.0.28</code><span data-i18n="adr2.d2"> with </span><code>clang</code><span data-i18n="adr2.d3"> and </span><code>lld</code><span data-i18n="adr2.d4"> for native builds, cached tests, and Wasm compilation with zero external runtime dependencies.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0003</td>
+                <td class="adr-title"><span data-i18n="adr3.t">Monetary precision in</span> <code>CadCents</code></td>
+                <td><code>i64 where self &gt;= 0</code><span data-i18n="adr3.d1"> (cents) with strict decimal parser (0&ndash;2 digits), checked sums (</span><code>checked_add</code><span data-i18n="adr3.d2">), and half-up rounding without binary float drift.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0004</td>
+                <td class="adr-title" data-i18n="adr4.t">Silver normalization &amp; explicit quarantine</td>
+                <td><span data-i18n="adr4.d1">Normalizes whitespace and strips ASCII controls before grouping; quarantines missing/</span><code>N/A</code><span data-i18n="adr4.d2"> keys, inverted dates, out-of-Calgary coordinates, and invalid costs instead of silently dropping records.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0005</td>
+                <td class="adr-title"><span data-i18n="adr5.t">Atomic JSON v1 + clean</span> <code>stdout</code> <span data-i18n="adr5.t2">table</span></td>
+                <td><span data-i18n="adr5.d1">Writes via </span><code>Fs.write_atomic</code><span data-i18n="adr5.d2"> to preserve existing files on disk errors, forming a stable contract (</span><code>schema_version: 1</code><span data-i18n="adr5.d3">) between the CLI and Wasm dashboard.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0006</td>
+                <td class="adr-title" data-i18n="adr6.t">Zero-import Wasm dashboard + loopback server</td>
+                <td><span data-i18n="adr6.d1">Isolates </span><code>dashboard/</code><span data-i18n="adr6.d2"> (</span><code>caps: []</code>, <code>IMPORTS: 0</code><span data-i18n="adr6.d3">) and </span><code>dashboard/server/</code><span data-i18n="adr6.d4"> (</span><code>127.0.0.1</code><span data-i18n="adr6.d5">), with minimal </span><code>// [local-patch]</code><span data-i18n="adr6.d6"> blocks in the official runtime including </span><code>set_lang</code><span data-i18n="adr6.d7">.</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <aside class="domain-note" aria-label="Domain note on explicit missing values and preserved municipal classes" data-i18n-aria-label="domain.aria">
+          <h3 data-i18n="domain.title">Explicit missing values &amp; faithful domain modeling</h3>
+          <p>
+            <span data-i18n="domain.p1">Missing costs and issued dates remain </span><code>Option.None</code><span data-i18n="domain.p2"> (rendered literally as </span><code>n/a</code><span data-i18n="domain.p3">) and are never coerced to </span><code>0</code><span data-i18n="domain.p4"> when computing averages. Following the same principle of fidelity to Calgary's source data, two high-volume municipal classes were </span><strong data-i18n="domain.p_strong">preserved</strong><span data-i18n="domain.p5"> instead of being filtered out:</span>
+          </p>
+          <ul>
+            <li>
+              <strong><code>9999 Online</code> (<span data-i18n="domain.li1_count">226 permits in live sample</span>):</strong>
+              <span data-i18n="domain.li1_a"> normalized from </span><code>"9999&nbsp;&nbsp;Online"</code><span data-i18n="domain.li1_b">; represents digital intake triage with </span><code>201</code><span data-i18n="domain.li1_c"> reported costs and </span><code>0</code><span data-i18n="domain.li1_d"> issued permits (</span><code>avg_lead_time_days: n/a</code><span data-i18n="domain.li1_e">, never </span><code>0.00 d</code><span data-i18n="domain.li1_f">).</span>
+            </li>
+            <li>
+              <strong><code>9999 - Unspecified</code> (<span data-i18n="domain.li2_count">234 permits in live sample</span>):</strong>
+              <span data-i18n="domain.li2_a"> groups genuine municipal filings such as demolitions and generic permits; only </span><code>4</code><span data-i18n="domain.li2_b"> carry an estimated cost, while </span><code>84</code><span data-i18n="domain.li2_c"> were issued with an average lead time of </span><code>8.33 d</code><span data-i18n="domain.li2_d">.</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <section id="findings" class="section">
+      <div class="container">
+        <h2 data-i18n="find.title">Real-World Findings (Blood v0.0.28)</h2>
+        <p class="section-lead" data-i18n="find.lead">
+          An honest account of the friction encountered building an end-to-end ETL and browser app in a pre-alpha language — and what already stood out.
+        </p>
+
+        <div class="split-grid">
+          <div class="panel">
+            <h3 data-i18n="find.left_title">Field constraints &amp; workarounds</h3>
+            <ul class="clean-list">
+              <li>
+                <strong data-i18n="find.l1_t">TLS 1.3 vs. TLS 1.2:</strong>
+                <span data-i18n="find.l1_a"> Blood </span><code>v0.0.28</code><span data-i18n="find.l1_b"> TLS backends negotiate TLS 1.3 only, whereas </span><code>data.calgary.ca</code><span data-i18n="find.l1_c"> speaks TLS 1.2 only. Isolating </span><code>PermitApi.Curl</code><span data-i18n="find.l1_d"> keeps the transport cleanly swappable.</span>
+              </li>
+              <li>
+                <strong><span data-i18n="find.l2_t">Real regression in</span> <code>curl 8.18.0</code>:</strong>
+                <span data-i18n="find.l2_a"> </span><code>--proto-redir -all</code><span data-i18n="find.l2_b"> was rejected by the host </span><code>curl</code><span data-i18n="find.l2_c"> (</span><code>exit 2</code><span data-i18n="find.l2_d">) during live runs. Fixed to </span><code>--proto-redir =https</code><span data-i18n="find.l2_e"> (without </span><code>-L</code><span data-i18n="find.l2_f">, so redirects still fail closed).</span>
+              </li>
+              <li>
+                <strong><span data-i18n="find.l3_t">Wasm text measurement</span> (<code>ui.OutlineText</code>):</strong>
+                <span data-i18n="find.l3_a"> real browser fonts (</span><code>system-ui</code><span data-i18n="find.l3_b"> and </span><code>ui-monospace</code><span data-i18n="find.l3_c"> at weight </span><code>600</code><span data-i18n="find.l3_d">) render slightly wider than the pre-alpha estimator. Fixed with generous column widths and a 1-line </span><code>render.js</code><span data-i18n="find.l3_e"> patch raising </span><code>FACE.tabularMono</code><span data-i18n="find.l3_f"> from </span><code>400</code><span data-i18n="find.l3_g"> to </span><code>600</code><span data-i18n="find.l3_h">.</span>
+              </li>
+              <li>
+                <strong data-i18n="find.l4_t">Dark-desktop web host defaults:</strong>
+                <span data-i18n="find.l4_a"> </span><code>host.js</code><span data-i18n="find.l4_b"> injects dark-mode CSS for </span><code>#access input</code><span data-i18n="find.l4_c"> (overridden in </span><code>index.html</code><span data-i18n="find.l4_d">) and did not map touch drags to </span><code>EV_SCROLL</code><span data-i18n="find.l4_e"> (solved with a bounded </span><code>touchScroll</code><span data-i18n="find.l4_f"> patch).</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="panel">
+            <h3 data-i18n="find.right_title">What shone in v0.0.28</h3>
+            <ul class="clean-list">
+              <li>
+                <strong data-i18n="find.r1_t">Fast compiler feedback:</strong>
+                <span data-i18n="find.r1_a"> </span><code>blood check</code><span data-i18n="find.r1_b"> completed in </span><code>40&ndash;130 ms</code><span data-i18n="find.r1_c"> on the CLI and </span><code>0.08&ndash;1.08 s</code><span data-i18n="find.r1_d"> on the dashboard and server, making tight TDD slices effortless.</span>
+              </li>
+              <li>
+                <strong data-i18n="find.r2_t">Incremental test caching:</strong>
+                <span data-i18n="find.r2_a"> native verdict caching (</span><code>25/40</code><span data-i18n="find.r2_b"> cached at root) kept the entire 40-test CLI suite under </span><code>1 s</code><span data-i18n="find.r2_c">.</span>
+              </li>
+              <li>
+                <strong data-i18n="find.r3_t">First-class typed effects:</strong>
+                <span data-i18n="find.r3_a"> swapping layers via </span><code>provide</code><span data-i18n="find.r3_b"> with </span><code>MemFs</code>, <code>SimFs</code>/<code>SimDisk</code>, <code>Clock.Fixed</code>, <code>Random.Fixed</code><span data-i18n="find.r3_c">, and </span><code>Stdio.Capture</code><span data-i18n="find.r3_d">, including disk-fault file preservation tests.</span>
+              </li>
+              <li>
+                <strong><span data-i18n="find.r4_t">Built-in</span> <code>verify.property</code>:</strong>
+                <span data-i18n="find.r4_a"> proved count conservation, deduplication idempotency, missing-value non-coercion, and determinism across input permutations and </span><code>SipHash</code><span data-i18n="find.r4_b"> keys.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quality" class="section">
+      <div class="container">
+        <h2 data-i18n="qual.title">Principles, Testing &amp; Security</h2>
+        <p class="section-lead">
+          <span data-i18n="qual.lead1">Built with TDD, continuous verification (</span><code>check</code>, <code>test</code>, <code>lint</code><span data-i18n="qual.lead2">), and defensive trust-boundary reviews prior to publication.</span>
+        </p>
+
+        <div class="split-grid">
+          <div class="panel">
+            <h3 data-i18n="qual.left_title">Tests &amp; invariants</h3>
+            <ul class="clean-list">
+              <li><strong data-i18n="qual.l1_s">67/67 tests passing</strong> <span data-i18n="qual.l1_a">across 3 packages: </span><code>40</code><span data-i18n="qual.l1_b"> CLI, </span><code>21</code><span data-i18n="qual.l1_c"> dashboard, and </span><code>6</code><span data-i18n="qual.l1_d"> loopback server.</span></li>
+              <li><strong data-i18n="qual.l2_s">1,200+ trials</strong> <span data-i18n="qual.l2_a">of property-based testing (</span><code>pkg/verify</code><span data-i18n="qual.l2_b">) covering Silver and Gold invariants.</span></li>
+              <li><strong data-i18n="qual.l3_s">I/O resilience:</strong> <span data-i18n="qual.l3_a">simulated faults on </span><code>SimFs</code><span data-i18n="qual.l3_b"> prove clean </span><code>IoError</code><span data-i18n="qual.l3_c"> propagation without corrupting the existing report on disk.</span></li>
+              <li><strong data-i18n="qual.l4_s">Zero technical debt:</strong> <code>0</code> <span data-i18n="qual.l4_a">warnings from </span><code>blood lint</code>, <code>0</code> <span data-i18n="qual.l4_b">code uses of </span><code>innerHTML</code><span data-i18n="qual.l4_c">, and zero pending markers.</span></li>
+            </ul>
+          </div>
+
+          <div class="panel">
+            <h3 data-i18n="qual.right_title">Threat model &amp; security audits</h3>
+            <ul class="clean-list">
+              <li><strong data-i18n="qual.r1_s">2 read-only <code>cloudflare-security</code> audits</strong> <span data-i18n="qual.r1_a">(closing M1 and M2): </span><strong data-i18n="qual.r1_b">0 Critical</strong><span data-i18n="qual.r1_c"> and </span><strong data-i18n="qual.r1_d">0 High</strong><span data-i18n="qual.r1_e">, with every medium and low finding fixed and tested.</span></li>
+              <li><strong data-i18n="qual.r2_s">Milestone 1 (CLI):</strong> <code>curl -q</code> <span data-i18n="qual.r2_a">without shell, strict </span><code>--since</code><span data-i18n="qual.r2_b"> and </span><code>--base-url</code><span data-i18n="qual.r2_c"> validation, shared random </span><code>SipKey</code>, <code>checked_add</code><span data-i18n="qual.r2_d">, and sanitized quarantine details.</span></li>
+              <li><strong data-i18n="qual.r3_s">Milestone 2 (Wasm + Server):</strong> <span data-i18n="qual.r3_a">loopback </span><code>Host</code><span data-i18n="qual.r3_b"> allowlist against DNS rebinding (</span><code>403</code><span data-i18n="qual.r3_c">), </span><code>Fs.stat &lt;= 16 MiB</code><span data-i18n="qual.r3_d"> (</span><code>413</code><span data-i18n="qual.r3_e">), JSON cardinality caps, CSP/</span><code>DENY</code>/<code>nosniff</code>/<code>CORP</code><span data-i18n="qual.r3_f"> headers, and </span><code>0</code><span data-i18n="qual.r3_g"> Wasm imports.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-copy">
+          <h2 data-i18n="footer.title">Technical feedback &amp; critique</h2>
+          <p data-i18n="footer.body">
+            If you work in data engineering or systems programming, feel free to open an Issue with critique on the Silver/Gold modeling, JSON v1 contract, quarantine rules, or using pure WebAssembly for analytical dashboards.
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <a href="./app/?lang=en" data-app-link data-i18n="footer.link_app">Open Interactive Dashboard (Wasm)</a>
+          <a href="https://github.com/flaviotav31/calgary-permits-etl" rel="noopener" data-i18n="footer.link_repo">GitHub Repository</a>
+          <a href="https://github.com/flaviotav31/calgary-permits-etl/issues" rel="noopener" data-i18n="footer.link_issues">Open an Issue or share feedback</a>
+        </div>
+      </div>
+
+      <div class="footer-meta">
+        <span><span data-i18n="footer.data">Open data: City of Calgary &mdash; Building Permits (SODA2</span> <code>c2es-76ed</code>)</span>
+        <span data-i18n="footer.built">Built with Blood v0.0.28, pure HTML5, and CSS3 &mdash; zero Node/npm</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

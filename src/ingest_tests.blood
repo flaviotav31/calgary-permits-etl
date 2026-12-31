@@ -1,0 +1,183 @@
+namespace calgary_permits_etl
+
+priv fn ingest_test_cfg(limit: u64, pages: u64, since: Option<std.time.Date>, base_url: str) -> RunConfig {
+    RunConfig {
+        since,
+        limit: PageLimit(limit),
+        pages: PageCount(pages),
+        out: .None,
+        base_url: base_url.clone(),
+        transport: Transport.Http,
+    }
+}
+
+test "build_page_url encodes SoQL params safely with and without since" {
+    let base = "https://data.calgary.ca/resource/c2es-76ed.json"
+    let no_since = build_page_url(base, .None, PageLimit(50), 100)
+    assert no_since.starts_with("https://data.calgary.ca/resource/c2es-76ed.json?")
+    assert no_since.contains("%24limit=50")
+    assert no_since.contains("%24offset=100")
+    assert no_since.contains("%24order=applieddate%20DESC%2C%20permitnum%20ASC")
+    assert !no_since.contains("%24where=")
+
+    let d = parse_iso_date("2026-12-01")?
+    let with_since = build_page_url(base, .Some(d), PageLimit(25), 0)
+    assert with_since.contains("%24limit=25")
+    assert with_since.contains("%24offset=0")
+    assert with_since.contains("%24where=applieddate%20%3E%3D%20%272026-12-01T00%3A00%3A00.000%27")
+}
+
+test "build_curl_args enforces TLS 1.2 timeouts filesize cap and argv separator" {
+    let target = "https://data.calgary.ca/resource/c2es-76ed.json?%24limit=1"
+    let args = build_curl_args(target)
+    assert args[0] == "-q"
+    assert args[1] == "--proto"
+    assert args[2] == "=https"
+    assert args[3] == "--proto-redir"
+    assert args[4] == "=https"
+    assert args.contains("--silent")
+    assert args.contains("--show-error")
+    assert args.contains("--fail-with-body")
+    assert args.contains("--tlsv1.2")
+    assert args.contains("--connect-timeout")
+    assert args.contains("10")
+    assert args.contains("--max-time")
+    assert args.contains("30")
+    assert args.contains("--max-filesize")
+    assert args.contains("$MAX_PAGE_RESPONSE_BYTES")
+    let n = args.len()
+    assert n >= 2
+    assert args[n - 2] == "--"
+    assert args[n - 1] == target
+
+    let local_target = "http://127.0.0.1:8080/permits"
+    let local_args = build_curl_args(local_target)
+    assert local_args[0] == "-q"
+    assert local_args[1] == "--proto"
+    assert local_args[2] == "=https,http"
+    assert local_args[3] == "--proto-redir"
+    assert local_args[4] == "=https"
+    let ln = local_args.len()
+    assert local_args[ln - 2] == "--"
+    assert local_args[ln - 1] == local_target
+}
+
+test "truncate_preview strips control bytes and truncates cleanly at UTF-8 boundary" {
+    let dirty = std.text.from_utf8([101u8, 114u8, 114u8, 27u8, 91u8, 51u8, 49u8, 109u8, 10u8, 32u8, 32u8, 111u8, 107u8])?
+    assert truncate_preview(dirty, 64) == "err[31m ok"
+
+    let long = ""
+    for _ in 0..300 {
+        long.push("a")
+    }
+    let cut = truncate_preview(long, 240)
+    assert cut.len() == 243
+    assert cut.ends_with("...")
+}
+
+test "PermitApi.Http paginates with http.Client.Stub and stops on short page" {
+    let p1 = r#"[{"permitnum":"BP1","statuscurrent":"New","applieddate":"2026-12-20T00:00:00.000","permitclass":"Class A","communityname":"MAYLAND","latitude":"51.05","longitude":"-114.01"},{"permitnum":"BP2","statuscurrent":"New","applieddate":"2026-12-19T00:00:00.000","permitclass":"Class A","communityname":"MAYLAND","latitude":"51.05","longitude":"-114.01"}]"#
+    let p2 = r#"[{"permitnum":"BP3","statuscurrent":"New","applieddate":"2026-12-18T00:00:00.000","permitclass":"Class A","communityname":"LEGACY","latitude":"50.86","longitude":"-114.01"}]"#
+    let d = parse_iso_date("2026-12-01")?
+    let cfg = ingest_test_cfg(2, 5, .Some(d), "https://data.calgary.ca/resource/c2es-76ed.json")
+    let url1 = build_page_url(cfg.base_url, cfg.since, cfg.limit, 0)
+    let url2 = build_page_url(cfg.base_url, cfg.since, cfg.limit, 2)
+
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url: url1.clone() }, 200, p1)
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url: url2.clone() }, 200, p2)
+        provide { PermitApi.Http } {
+            let res = fetch_all_permits(cfg)?
+            assert res.pages_fetched == 2
+            assert res.rows.len() == 3
+            assert (res.rows[0].permitnum ?? "") == "BP1"
+            assert (res.rows[2].permitnum ?? "") == "BP3"
+        }
+        let reqs = http.ClientStubCtrl.requests()
+        assert reqs.len() == 2
+        assert reqs[0].url == url1
+        assert reqs[1].url == url2
+    }
+}
+
+test "PermitApi.Http stops at configured pages limit" {
+    let full = r#"[{"permitnum":"BP1","statuscurrent":"New","applieddate":"2026-12-20T00:00:00.000","permitclass":"Class A","communityname":"MAYLAND","latitude":"51.05","longitude":"-114.01"}]"#
+    let cfg = ingest_test_cfg(1, 2, .None, "https://data.calgary.ca/resource/c2es-76ed.json")
+    let url1 = build_page_url(cfg.base_url, .None, cfg.limit, 0)
+    let url2 = build_page_url(cfg.base_url, .None, cfg.limit, 1)
+
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url: url1 }, 200, full)
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url: url2 }, 200, full)
+        provide { PermitApi.Http } {
+            let res = fetch_all_permits(cfg)?
+            assert res.pages_fetched == 2
+            assert res.rows.len() == 2
+        }
+        assert http.ClientStubCtrl.request_count() == 2
+    }
+}
+
+test "PermitApi.Http reports HTTP 500 with truncated sanitized preview" {
+    let body = "<html><body>"
+    body.push(std.text.from_utf8([27u8, 10u8])?)
+    for _ in 0..320 {
+        body.push("X")
+    }
+    body.push("</body></html>")
+    let cfg = ingest_test_cfg(10, 1, .None, "https://data.calgary.ca/resource/c2es-76ed.json")
+    let url = build_page_url(cfg.base_url, .None, cfg.limit, 0)
+
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url }, 500, body)
+        provide { PermitApi.Http } {
+            let ok = try {
+                let _ = fetch_all_permits(cfg)?
+                false
+            } catch {
+                IngestError.HttpStatus { status, preview } => {
+                    assert status == 500
+                    assert preview.len() <= 243
+                    assert preview.ends_with("...")
+                    assert !preview.contains("\n")
+                    let pbytes: [u8] = preview
+                    for b in pbytes {
+                        assert b != 27u8
+                    }
+                    true
+                },
+                IngestError.ProcessIo { .. } => false,
+                IngestError.Timeout { .. } => false,
+                IngestError.CurlFailed { .. } => false,
+                IngestError.HttpFailed { .. } => false,
+                IngestError.ResponseTooLarge { .. } => false,
+                IngestError.InvalidJson { .. } => false,
+            }
+            assert ok
+        }
+    }
+}
+
+test "PermitApi.Http reports invalid JSON with page number" {
+    let cfg = ingest_test_cfg(10, 1, .None, "https://data.calgary.ca/resource/c2es-76ed.json")
+    let url = build_page_url(cfg.base_url, .None, cfg.limit, 0)
+
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on(http.Method.Get, .Url { url }, 200, "{not-valid-json")
+        provide { PermitApi.Http } {
+            let got_page: u64 = try {
+                let _ = fetch_all_permits(cfg)?
+                0
+            } catch {
+                IngestError.InvalidJson { page, .. } => page,
+                IngestError.ProcessIo { .. } => 0,
+                IngestError.Timeout { .. } => 0,
+                IngestError.CurlFailed { .. } => 0,
+                IngestError.HttpFailed { .. } => 0,
+                IngestError.HttpStatus { .. } => 0,
+                IngestError.ResponseTooLarge { .. } => 0,
+            }
+            assert got_page == 1
+        }
+    }
+}

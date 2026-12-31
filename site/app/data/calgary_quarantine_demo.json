@@ -1,0 +1,186 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-31T06:49:23.66876352Z",
+    "base_url": "http://127.0.0.1:37223/resource/c2es-76ed.json",
+    "transport": "http",
+    "since": null,
+    "limit": 50,
+    "pages_requested": 1,
+    "pages_fetched": 1
+  },
+  "counts": {
+    "raw_fetched": 7,
+    "deduplicated": 7,
+    "duplicates_removed": 0,
+    "valid": 4,
+    "quarantined": 3
+  },
+  "gold": {
+    "total_valid_permits": 4,
+    "total_cost_populated": 3,
+    "total_cost_cents": 7386552,
+    "min_cost_cents": 750000,
+    "avg_cost_cents": 2462184,
+    "max_cost_cents": 3768552,
+    "total_issued_permits": 2,
+    "avg_lead_time_days": 3.5,
+    "by_community": [
+      {
+        "name": "LEGACY",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 2868000,
+        "min_cost_cents": 2868000,
+        "avg_cost_cents": 2868000,
+        "max_cost_cents": 2868000,
+        "issued_count": 1,
+        "avg_lead_time_days": 3.0
+      },
+      {
+        "name": "MAYLAND",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 750000,
+        "min_cost_cents": 750000,
+        "avg_cost_cents": 750000,
+        "max_cost_cents": 750000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "MAYLAND HEIGHTS",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "WALDEN",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 3768552,
+        "min_cost_cents": 3768552,
+        "avg_cost_cents": 3768552,
+        "max_cost_cents": 3768552,
+        "issued_count": 1,
+        "avg_lead_time_days": 4.0
+      }
+    ],
+    "by_permit_class": [
+      {
+        "name": "1101 - Basement Development",
+        "total_permits": 2,
+        "by_status": [
+          {
+            "status": "Completed",
+            "count": 2
+          }
+        ],
+        "cost_populated_count": 2,
+        "total_cost_cents": 6636552,
+        "min_cost_cents": 2868000,
+        "avg_cost_cents": 3318276,
+        "max_cost_cents": 3768552,
+        "issued_count": 2,
+        "avg_lead_time_days": 3.5
+      },
+      {
+        "name": "9999 - Unspecified",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 0,
+        "total_cost_cents": 0,
+        "min_cost_cents": null,
+        "avg_cost_cents": null,
+        "max_cost_cents": null,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      },
+      {
+        "name": "9999 Online",
+        "total_permits": 1,
+        "by_status": [
+          {
+            "status": "Application Received",
+            "count": 1
+          }
+        ],
+        "cost_populated_count": 1,
+        "total_cost_cents": 750000,
+        "min_cost_cents": 750000,
+        "avg_cost_cents": 750000,
+        "max_cost_cents": 750000,
+        "issued_count": 0,
+        "avg_lead_time_days": null
+      }
+    ]
+  },
+  "quarantine": {
+    "total": 3,
+    "by_reason": [
+      {
+        "reason": "coordinate_out_of_calgary",
+        "count": 1
+      },
+      {
+        "reason": "issued_before_applied",
+        "count": 1
+      },
+      {
+        "reason": "negative_cost",
+        "count": 1
+      }
+    ],
+    "records": [
+      {
+        "permit_num": "BP2004-09155",
+        "reason": "negative_cost",
+        "detail": "estprojectcost: -135513000"
+      },
+      {
+        "permit_num": "BP2024-17461",
+        "reason": "coordinate_out_of_calgary",
+        "detail": "latitude: 0"
+      },
+      {
+        "permit_num": "BP2019-08646",
+        "reason": "issued_before_applied",
+        "detail": "issueddate 2019-06-28T00:00:00.000 < applieddate 2019-07-04T00:00:00.000"
+      }
+    ]
+  }
+}

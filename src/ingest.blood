@@ -1,0 +1,197 @@
+namespace calgary_permits_etl
+
+pub const MAX_PAGE_RESPONSE_BYTES: u64 = 33_554_432
+pub const CURL_CONNECT_TIMEOUT_SECS: str = "10"
+pub const CURL_MAX_TIME_SECS: str = "30"
+pub const CURL_PROCESS_TIMEOUT_NS: u64 = 35_000_000_000
+pub const ERROR_PREVIEW_MAX_BYTES: u64 = 240
+
+@derive(Eq, Show)
+pub enum IngestError {
+    ProcessIo { detail: str },
+    Timeout { url: str },
+    CurlFailed { code: u8, preview: str },
+    HttpFailed { detail: str },
+    HttpStatus { status: u16, preview: str },
+    ResponseTooLarge { bytes: u64, limit: u64 },
+    InvalidJson { page: u64, detail: str },
+}
+
+pub fn IngestError.describe(e: IngestError) -> str {
+    match e {
+        .ProcessIo { detail } => "ingest process error: $detail",
+        .Timeout { url } => "ingest timed out fetching $url",
+        .CurlFailed { code, preview } => "curl failed (exit $code): $preview",
+        .HttpFailed { detail } => "http client error: $detail",
+        .HttpStatus { status, preview } => "http status $status: $preview",
+        .ResponseTooLarge { bytes, limit } => "response exceeded cap ($bytes > $limit bytes)",
+        .InvalidJson { page, detail } => "invalid JSON on page $page: $detail",
+    }
+}
+
+pub service PermitApi {
+    fn fetch_page(url: str) -> str fails { IngestError }
+}
+
+/// Sanitizes control characters and whitespace, then truncates on a UTF-8 boundary.
+pub fn truncate_preview(raw: str, max_bytes: u64) -> str {
+    let clean = normalize_text(raw)
+    if clean.len() <= max_bytes {
+        return clean
+    }
+    let cut = clean.floor_char_boundary(max_bytes)
+    "${clean[0..cut]}..."
+}
+
+/// Builds a deterministically ordered Socrata query URL using percent-encoding via `std.url`.
+pub fn build_page_url(base_url: str, since: Option<std.time.Date>, limit: PageLimit, offset: u64) -> str {
+    let lim_val: u64 = limit
+    let out = ""
+    std.url.push_with_query(mut out, base_url, "$$limit", "$lim_val", .Percent)
+    out.push("&")
+    std.url.push_query(mut out, "$$offset", "$offset", .Percent)
+    out.push("&")
+    std.url.push_query(mut out, "$$order", "applieddate DESC, permitnum ASC", .Percent)
+    if since is .Some(d) {
+        let ds = std.time.format_date(d)
+        out.push("&")
+        std.url.push_query(mut out, "$$where", "applieddate >= '${ds}T00:00:00.000'", .Percent)
+    }
+    out
+}
+
+/// Builds the hardened `curl` argument list (no rc file, locked protocol, HTTPS-only redirect guard, TLS 1.2, strict timeouts, filesize cap, `--` before URL).
+pub fn build_curl_args(url: str) -> Vec<str> {
+    let proto = if url.starts_with("http://") { "=https,http" } else { "=https" }
+    [
+        "-q",
+        "--proto",
+        proto,
+        "--proto-redir",
+        "=https",
+        "--silent",
+        "--show-error",
+        "--fail-with-body",
+        "--tlsv1.2",
+        "--connect-timeout",
+        CURL_CONNECT_TIMEOUT_SECS,
+        "--max-time",
+        CURL_MAX_TIME_SECS,
+        "--max-filesize",
+        "$MAX_PAGE_RESPONSE_BYTES",
+        "--",
+        url.clone(),
+    ]
+}
+
+priv fn map_http_error(err: http.ClientError) -> IngestError {
+    match err {
+        http.ClientError.Response { kind: http.ResponseError.BodyTooLarge { seen, max }, .. } => {
+            IngestError.ResponseTooLarge { bytes: seen, limit: max }
+        },
+        http.ClientError.Response { status, body, .. } => {
+            let text = std.text.from_utf8_slice(body.view_of()) catch {
+                std.Malformed { .. } => "(non-UTF-8 error body)",
+            }
+            IngestError.HttpStatus { status, preview: truncate_preview(text, ERROR_PREVIEW_MAX_BYTES) }
+        },
+        http.ClientError.Request { .. } => {
+            IngestError.HttpFailed { detail: truncate_preview(err.describe(), ERROR_PREVIEW_MAX_BYTES) }
+        },
+    }
+}
+
+pub layer PermitApi.Curl: PermitApi needs { std.sys.Process } {
+    fn fetch_page(url: str) -> str fails { IngestError } {
+        let base = std.sys.command("curl")
+        let cmd = std.sys.Command {
+            args: build_curl_args(url),
+            stdout: .Capture,
+            stderr: .Capture,
+            timeout_ns: CURL_PROCESS_TIMEOUT_NS,
+            ..base
+        }
+        let out = std.sys.Process.run_status(cmd) catch {
+            std.sys.IoError { kind, path } => fail .ProcessIo { detail: "${kind.message()} ($path)" },
+        }
+        if out.timed_out {
+            fail .Timeout { url: url.clone() }
+        }
+        match out.status {
+            std.sys.Exit.Code { code } => {
+                if code != 0 {
+                    let src = if !out.stderr.trim().is_empty() { out.stderr } else { out.stdout }
+                    fail .CurlFailed { code, preview: truncate_preview(src, ERROR_PREVIEW_MAX_BYTES) }
+                }
+            },
+            std.sys.Exit.Signal { number } => {
+                fail .CurlFailed { code: number, preview: "curl terminated by signal $number" }
+            },
+            std.sys.Exit.Unknown => {
+                fail .CurlFailed { code: 1, preview: "curl exited with unknown status" }
+            },
+        }
+        if out.stdout.len() > MAX_PAGE_RESPONSE_BYTES {
+            fail .ResponseTooLarge { bytes: out.stdout.len(), limit: MAX_PAGE_RESPONSE_BYTES }
+        }
+        out.stdout
+    }
+}
+
+pub layer PermitApi.Http: PermitApi needs { http.Client } {
+    fn fetch_page(url: str) -> str fails { IngestError } {
+        let req = http.ClientRequest.get(url)
+            .with_timeout(http.ClientTimeout {
+                connect_ms: 10_000,
+                headers_ms: 20_000,
+                total_ms: 30_000,
+                idle_ms: 15_000,
+            })
+            .with_max_response_bytes(MAX_PAGE_RESPONSE_BYTES)
+        let resp = http.Client.execute(req) catch {
+            e => fail map_http_error(e),
+        }
+        if resp.status < 200 || resp.status >= 300 {
+            let err_text = std.text.from_utf8_slice(resp.bytes()) catch {
+                std.Malformed { .. } => "(non-UTF-8 error body)",
+            }
+            fail .HttpStatus { status: resp.status, preview: truncate_preview(err_text, ERROR_PREVIEW_MAX_BYTES) }
+        }
+        if resp.bytes().len() > MAX_PAGE_RESPONSE_BYTES {
+            fail .ResponseTooLarge { bytes: resp.bytes().len(), limit: MAX_PAGE_RESPONSE_BYTES }
+        }
+        resp.text() catch {
+            e => fail map_http_error(e),
+        }
+    }
+}
+
+pub struct FetchResult {
+    pub rows: Vec<RawPermit>,
+    pub pages_fetched: u64,
+}
+
+/// Fetches up to `cfg.pages` pages from `PermitApi`, stopping early on any short page.
+pub fn fetch_all_permits(cfg: RunConfig) -> FetchResult needs { PermitApi } fails { IngestError } {
+    let limit_val: u64 = cfg.limit
+    let max_pages: u64 = cfg.pages
+    let rows: Vec<RawPermit> = []
+    let pages_fetched: u64 = 0
+    for page in 0..max_pages {
+        let offset = page * limit_val
+        let url = build_page_url(cfg.base_url, cfg.since, cfg.limit, offset)
+        let body = PermitApi.fetch_page(url)?
+        let page_rows: Vec<RawPermit> = std.json.decode<Vec<RawPermit>>(body) catch {
+            b => fail .InvalidJson { page: page + 1, detail: truncate_preview(b.format(), ERROR_PREVIEW_MAX_BYTES) },
+        }
+        let got = page_rows.len()
+        pages_fetched += 1
+        for r in move page_rows {
+            rows.push(move r)
+        }
+        if got < limit_val {
+            break
+        }
+    }
+    FetchResult { rows, pages_fetched }
+}

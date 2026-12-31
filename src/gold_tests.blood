@@ -1,0 +1,449 @@
+namespace calgary_permits_etl
+
+priv fn test_sip_key_a() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8, 8u8, 9u8, 10u8, 11u8, 12u8, 13u8, 14u8, 15u8, 16u8])
+}
+
+priv fn test_sip_key_b() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([16u8, 15u8, 14u8, 13u8, 12u8, 11u8, 10u8, 9u8, 8u8, 7u8, 6u8, 5u8, 4u8, 3u8, 2u8, 1u8])
+}
+
+priv fn make_clean(
+    permit_num: str,
+    status_current: str,
+    community_name: str,
+    permit_class: str,
+    applied_day: i64,
+    issued_day: Option<i64>,
+    cost_cents: Option<i64>,
+) -> CleanPermit {
+    let est_project_cost: Option<CadCents> = match cost_cents {
+        .Some(c) => .Some(CadCents(c)),
+        .None => .None,
+    }
+    CleanPermit {
+        permit_num: permit_num.clone(),
+        status_current: status_current.clone(),
+        applied_day,
+        issued_day,
+        completed_day: .None,
+        permit_class: permit_class.clone(),
+        community_name: community_name.clone(),
+        est_project_cost,
+        lat_micro: CalgaryLatMicro(51_053_191),
+        lon_micro: CalgaryLonMicro(-114_017_015),
+    }
+}
+
+priv fn clone_permit(p: CleanPermit) -> CleanPermit {
+    CleanPermit {
+        permit_num: p.permit_num.clone(),
+        status_current: p.status_current.clone(),
+        applied_day: p.applied_day,
+        issued_day: p.issued_day,
+        completed_day: p.completed_day,
+        permit_class: p.permit_class.clone(),
+        community_name: p.community_name.clone(),
+        est_project_cost: p.est_project_cost,
+        lat_micro: p.lat_micro,
+        lon_micro: p.lon_micro,
+    }
+}
+
+test "aggregate_gold handles empty input with None metrics" {
+    let empty: Vec<CleanPermit> = []
+    let g = aggregate_gold(empty, test_sip_key_a())?
+    assert g.total_valid_permits == 0
+    assert g.total_cost_populated == 0
+    assert g.total_cost_cents == 0
+    assert g.min_cost_cents is .None
+    assert g.avg_cost_cents is .None
+    assert g.max_cost_cents is .None
+    assert g.total_issued_permits == 0
+    assert g.avg_lead_time_days is .None
+    assert g.by_community.is_empty()
+    assert g.by_permit_class.is_empty()
+}
+
+test "aggregate_gold computes exact sums half-up averages lead times and ignores missing values" {
+    // MAYLAND: 4 permits -> costs [100, 101, 101, None] => sum=302, count=3, avg=101 (half-up from 100.666...)
+    //          lead times [3, 4, None, None] => count=2, avg=3.5
+    // WALDEN:  1 permit  -> cost None, issued None => all optional metrics None
+    let permits: Vec<CleanPermit> = [
+        make_clean("BP1", "Completed", "MAYLAND", "9999 Online", 20_000, .Some(20_003), .Some(100)),
+        make_clean("BP2", "Issued Permit", "MAYLAND", "9999 Online", 20_000, .Some(20_004), .Some(101)),
+        make_clean("BP3", "New", "MAYLAND", "1101 - Basement Development", 20_000, .None, .Some(101)),
+        make_clean("BP4", "New", "MAYLAND", "1101 - Basement Development", 20_000, .None, .None),
+        make_clean("BP5", "New", "WALDEN", "1101 - Basement Development", 20_000, .None, .None),
+    ]
+    let g = aggregate_gold(permits, test_sip_key_a())?
+
+    assert g.total_valid_permits == 5
+    assert g.total_cost_populated == 3
+    assert g.total_cost_cents == 302
+    assert g.min_cost_cents == .Some(100)
+    assert g.avg_cost_cents == .Some(101)
+    assert g.max_cost_cents == .Some(101)
+    assert g.total_issued_permits == 2
+    assert g.avg_lead_time_days == .Some(3.5)
+
+    assert g.by_community.len() == 2
+    assert g.by_community[0].name == "MAYLAND"
+    assert g.by_community[0].total_permits == 4
+    assert g.by_community[0].cost_populated_count == 3
+    assert g.by_community[0].total_cost_cents == 302
+    assert g.by_community[0].min_cost_cents == .Some(100)
+    assert g.by_community[0].avg_cost_cents == .Some(101)
+    assert g.by_community[0].max_cost_cents == .Some(101)
+    assert g.by_community[0].issued_count == 2
+    assert g.by_community[0].avg_lead_time_days == .Some(3.5)
+    assert g.by_community[0].by_status.len() == 3
+    assert g.by_community[0].by_status[0] == StatusCount { status: "New", count: 2 }
+    assert g.by_community[0].by_status[1] == StatusCount { status: "Completed", count: 1 }
+    assert g.by_community[0].by_status[2] == StatusCount { status: "Issued Permit", count: 1 }
+
+    assert g.by_community[1].name == "WALDEN"
+    assert g.by_community[1].total_permits == 1
+    assert g.by_community[1].cost_populated_count == 0
+    assert g.by_community[1].total_cost_cents == 0
+    assert g.by_community[1].min_cost_cents is .None
+    assert g.by_community[1].avg_cost_cents is .None
+    assert g.by_community[1].max_cost_cents is .None
+    assert g.by_community[1].issued_count == 0
+    assert g.by_community[1].avg_lead_time_days is .None
+
+    assert g.by_permit_class.len() == 2
+    assert g.by_permit_class[0].name == "1101 - Basement Development"
+    assert g.by_permit_class[0].total_permits == 3
+    assert g.by_permit_class[0].cost_populated_count == 1
+    assert g.by_permit_class[0].avg_cost_cents == .Some(101)
+    assert g.by_permit_class[0].issued_count == 0
+    assert g.by_permit_class[0].avg_lead_time_days is .None
+    assert g.by_permit_class[1].name == "9999 Online"
+    assert g.by_permit_class[1].total_permits == 2
+}
+
+test "aggregate_gold sorts groups and statuses deterministically on ties" {
+    let permits: Vec<CleanPermit> = [
+        make_clean("BP1", "New", "ZEBRA", "Class B", 20_000, .None, .None),
+        make_clean("BP2", "Completed", "ALPHA", "Class A", 20_000, .None, .None),
+        make_clean("BP3", "New", "ALPHA", "Class A", 20_000, .None, .None),
+        make_clean("BP4", "Completed", "ZEBRA", "Class B", 20_000, .None, .None),
+    ]
+    let g = aggregate_gold(permits, test_sip_key_a())?
+    assert g.by_community[0].name == "ALPHA"
+    assert g.by_community[1].name == "ZEBRA"
+    assert g.by_community[0].by_status[0] == StatusCount { status: "Completed", count: 1 }
+    assert g.by_community[0].by_status[1] == StatusCount { status: "New", count: 1 }
+    assert g.by_permit_class[0].name == "Class A"
+    assert g.by_permit_class[1].name == "Class B"
+}
+
+test "aggregate_gold works with Random.Fixed host test layer" {
+    let permits: Vec<CleanPermit> = [
+        make_clean("BP1", "Completed", "LEGACY", "1101 - Basement Development", 20_000, .Some(20_002), .Some(50_000)),
+    ]
+    provide { std.sys.Random.Fixed } {
+        let key = std.crypto.SipKey.random()?
+        let g = aggregate_gold(permits, key)?
+        assert g.total_valid_permits == 1
+        assert g.total_cost_cents == 50_000
+        assert g.avg_lead_time_days == .Some(2.0)
+    }
+}
+
+test "aggregate_gold returns Overflow instead of trapping on extreme cost sum" {
+    let huge = std.i64.MAX - 10
+    let permits: Vec<CleanPermit> = [
+        make_clean("BP1", "New", "LEGACY", "Class A", 20_000, .None, .Some(huge)),
+        make_clean("BP2", "New", "LEGACY", "Class A", 20_000, .None, .Some(huge)),
+    ]
+    let overflowed = try {
+        let _ = aggregate_gold(permits, test_sip_key_a())?
+        false
+    } catch {
+        std.Overflow {} => true,
+    }
+    assert overflowed
+}
+
+priv fn gen_clean_permit(mut t: std.Tape) -> CleanPermit {
+    let comm = match t.pick(5) {
+        0 => "ALPHA",
+        1 => "MAYLAND",
+        2 => "LEGACY",
+        3 => "WALDEN",
+        _ => "ZEBRA",
+    }
+    let pclass = match t.pick(4) {
+        0 => "9999 Online",
+        1 => "1101 - Basement Development",
+        2 => "1110 - Below Grade Suite",
+        _ => "Commercial",
+    }
+    let status = match t.pick(4) {
+        0 => "New",
+        1 => "Issued Permit",
+        2 => "Completed",
+        _ => "Hold",
+    }
+    let applied_day = 20_000 + t.pick(100).to_i64()
+    let issued_day: Option<i64> = if t.bool() {
+        .Some(applied_day + t.pick(366).to_i64())
+    } else {
+        .None
+    }
+    let cost_cents: Option<i64> = if t.bool() {
+        .Some(t.pick(50_000_001).to_i64())
+    } else {
+        .None
+    }
+    let id = t.pick(1000)
+    make_clean("BP-$id", status, comm, pclass, applied_day, issued_day, cost_cents)
+}
+
+priv fn gen_clean_batch(mut t: std.Tape) -> Vec<CleanPermit> {
+    let n = t.pick(20)
+    let out: Vec<CleanPermit> = []
+    for _ in 0..n {
+        out.push(gen_clean_permit(mut t))
+    }
+    out
+}
+
+priv fn statuses_sorted(items: [StatusCount]) -> bool {
+    if items.len() < 2 {
+        return true
+    }
+    for i in 1..items.len() {
+        let prev = items[i - 1]
+        let cur = items[i]
+        if prev.count < cur.count {
+            return false
+        }
+        if prev.count == cur.count && std.Ord.cmp(prev.status, cur.status) is .Greater {
+            return false
+        }
+    }
+    true
+}
+
+priv fn groups_valid_and_sorted(groups: [GroupAggregate]) -> bool {
+    for i in 0..groups.len() {
+        let g = groups[i]
+        if i > 0 {
+            let prev = groups[i - 1]
+            if prev.total_permits < g.total_permits {
+                return false
+            }
+            if prev.total_permits == g.total_permits && std.Ord.cmp(prev.name, g.name) is .Greater {
+                return false
+            }
+        }
+        let status_sum: u64 = 0
+        for s in g.by_status {
+            status_sum += s.count
+        }
+        if status_sum != g.total_permits || !statuses_sorted(g.by_status) {
+            return false
+        }
+        if g.cost_populated_count == 0 {
+            if g.total_cost_cents != 0 || g.min_cost_cents is .Some(_) || g.avg_cost_cents is .Some(_) || g.max_cost_cents is .Some(_) {
+                return false
+            }
+        } else {
+            let .Some(lo) = g.min_cost_cents else { return false }
+            let .Some(avg) = g.avg_cost_cents else { return false }
+            let .Some(hi) = g.max_cost_cents else { return false }
+            if !(lo <= avg && avg <= hi) {
+                return false
+            }
+        }
+        if g.issued_count == 0 {
+            if g.avg_lead_time_days is .Some(_) {
+                return false
+            }
+        } else {
+            let .Some(d) = g.avg_lead_time_days else { return false }
+            if d < 0.0 {
+                return false
+            }
+        }
+    }
+    true
+}
+
+priv fn find_group_idx(groups: [GroupAggregate], name: str) -> Option<u64> {
+    for i in 0..groups.len() {
+        if groups[i].name == name {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn group_metrics_match(before: [GroupAggregate], after: [GroupAggregate]) -> bool {
+    for b in before {
+        let .Some(ai) = find_group_idx(after, b.name) else { return false }
+        let a = after[ai]
+        if a.cost_populated_count != b.cost_populated_count
+            || a.total_cost_cents != b.total_cost_cents
+            || a.min_cost_cents != b.min_cost_cents
+            || a.avg_cost_cents != b.avg_cost_cents
+            || a.max_cost_cents != b.max_cost_cents
+            || a.issued_count != b.issued_count
+            || a.avg_lead_time_days != b.avg_lead_time_days
+        {
+            return false
+        }
+    }
+    true
+}
+
+test "property gold conserves counts populated costs totals and bounds" {
+    verify.property(seed: 31415, trials: 200) { mut t =>
+        let batch = gen_clean_batch(mut t)
+        let want_cost_cnt: u64 = 0
+        let want_cost_sum: i64 = 0
+        let want_issued_cnt: u64 = 0
+        for p in batch {
+            if p.est_project_cost is .Some(c) {
+                let v: i64 = c
+                want_cost_cnt += 1
+                want_cost_sum += v
+            }
+            if p.issued_day is .Some(_) {
+                want_issued_cnt += 1
+            }
+        }
+        let g = aggregate_gold(batch, test_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        if g.total_valid_permits != batch.len()
+            || g.total_cost_populated != want_cost_cnt
+            || g.total_cost_cents != want_cost_sum
+            || g.total_issued_permits != want_issued_cnt
+        {
+            return false
+        }
+        if !groups_valid_and_sorted(g.by_community) || !groups_valid_and_sorted(g.by_permit_class) {
+            return false
+        }
+        let comm_permits: u64 = 0
+        let comm_cost_cnt: u64 = 0
+        let comm_cost_sum: i64 = 0
+        let comm_issued: u64 = 0
+        for c in g.by_community {
+            comm_permits += c.total_permits
+            comm_cost_cnt += c.cost_populated_count
+            comm_cost_sum += c.total_cost_cents
+            comm_issued += c.issued_count
+        }
+        let class_permits: u64 = 0
+        let class_cost_cnt: u64 = 0
+        let class_cost_sum: i64 = 0
+        let class_issued: u64 = 0
+        for p in g.by_permit_class {
+            class_permits += p.total_permits
+            class_cost_cnt += p.cost_populated_count
+            class_cost_sum += p.total_cost_cents
+            class_issued += p.issued_count
+        }
+        if comm_permits != batch.len() || class_permits != batch.len() {
+            return false
+        }
+        if comm_cost_cnt != want_cost_cnt || class_cost_cnt != want_cost_cnt {
+            return false
+        }
+        if comm_cost_sum != want_cost_sum || class_cost_sum != want_cost_sum {
+            return false
+        }
+        if comm_issued != want_issued_cnt || class_issued != want_issued_cnt {
+            return false
+        }
+        if g.total_cost_populated == 0 {
+            g.min_cost_cents is .None && g.avg_cost_cents is .None && g.max_cost_cents is .None
+        } else {
+            let .Some(lo) = g.min_cost_cents else { return false }
+            let .Some(avg) = g.avg_cost_cents else { return false }
+            let .Some(hi) = g.max_cost_cents else { return false }
+            lo <= avg && avg <= hi
+        }
+    }
+}
+
+test "property adding permits with missing cost and issued date never alters financial or lead time averages" {
+    verify.property(seed: 27182, trials: 200) { mut t =>
+        let base = gen_clean_batch(mut t)
+        let before = aggregate_gold(base, test_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        let extra_n = 1 + t.pick(5)
+        for i in 0..extra_n {
+            let comm = match t.pick(6) {
+                0 => "ALPHA",
+                1 => "MAYLAND",
+                2 => "LEGACY",
+                3 => "WALDEN",
+                4 => "ZEBRA",
+                _ => "NEW_COMM",
+            }
+            let pclass = match t.pick(5) {
+                0 => "9999 Online",
+                1 => "1101 - Basement Development",
+                2 => "1110 - Below Grade Suite",
+                3 => "Commercial",
+                _ => "NEW_CLASS",
+            }
+            base.push(make_clean("MISS-$i", "New", comm, pclass, 20_000, .None, .None))
+        }
+        let after = aggregate_gold(base, test_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        if after.total_valid_permits != before.total_valid_permits + extra_n {
+            return false
+        }
+        if after.total_cost_populated != before.total_cost_populated
+            || after.total_cost_cents != before.total_cost_cents
+            || after.min_cost_cents != before.min_cost_cents
+            || after.avg_cost_cents != before.avg_cost_cents
+            || after.max_cost_cents != before.max_cost_cents
+            || after.total_issued_permits != before.total_issued_permits
+            || after.avg_lead_time_days != before.avg_lead_time_days
+        {
+            return false
+        }
+        group_metrics_match(before.by_community, after.by_community)
+            && group_metrics_match(before.by_permit_class, after.by_permit_class)
+    }
+}
+
+test "property gold output is deterministic across input permutations and siphash keys" {
+    verify.property(seed: 16180, trials: 200) { mut t =>
+        let batch = gen_clean_batch(mut t)
+        let shuffled: Vec<CleanPermit> = []
+        for p in batch {
+            shuffled.push(clone_permit(p))
+        }
+        let n = shuffled.len()
+        if n > 1 {
+            for i in 0..(n - 1) {
+                let j = i + t.pick(n - i)
+                if j != i {
+                    let tmp_i = clone_permit(shuffled[i])
+                    let tmp_j = clone_permit(shuffled[j])
+                    let s = shuffled.items.slice_mut(0, n)
+                    s[i] = move tmp_j
+                    s[j] = move tmp_i
+                }
+            }
+        }
+        let a = aggregate_gold(batch, test_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        let b = aggregate_gold(shuffled, test_sip_key_b()) catch {
+            std.Overflow {} => return false,
+        }
+        a == b
+    }
+}

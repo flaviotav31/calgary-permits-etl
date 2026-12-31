@@ -1,0 +1,1018 @@
+namespace calgary_dashboard
+
+priv const CHART_TOP_N: u64 = 10
+
+priv struct Palette {
+    bg: ui.Color,
+    surface: ui.Color,
+    surface_subtle: ui.Color,
+    selected_bg: ui.Color,
+    border: ui.Color,
+    border_strong: ui.Color,
+    white: ui.Color,
+    ink_primary: ui.Color,
+    ink_secondary: ui.Color,
+    ink_muted: ui.Color,
+    accent: ui.Color,
+    accent_hover: ui.Color,
+    accent_pressed: ui.Color,
+    status_ok: ui.Color,
+    status_danger: ui.Color,
+}
+
+priv fn light_palette() -> Palette {
+    Palette {
+        bg: ui.Color.srgb(248u8, 250u8, 252u8, 1.0),
+        surface: ui.Color.srgb(255u8, 255u8, 255u8, 1.0),
+        surface_subtle: ui.Color.srgb(241u8, 245u8, 249u8, 1.0),
+        selected_bg: ui.Color.srgb(224u8, 242u8, 254u8, 1.0),
+        border: ui.Color.srgb(226u8, 232u8, 240u8, 1.0),
+        border_strong: ui.Color.srgb(203u8, 213u8, 225u8, 1.0),
+        white: ui.Color.srgb(255u8, 255u8, 255u8, 1.0),
+        ink_primary: ui.Color.srgb(15u8, 23u8, 42u8, 1.0),
+        ink_secondary: ui.Color.srgb(51u8, 65u8, 85u8, 1.0),
+        ink_muted: ui.Color.srgb(71u8, 85u8, 105u8, 1.0),
+        accent: ui.Color.srgb(3u8, 105u8, 161u8, 1.0),
+        accent_hover: ui.Color.srgb(7u8, 89u8, 133u8, 1.0),
+        accent_pressed: ui.Color.srgb(12u8, 74u8, 110u8, 1.0),
+        status_ok: ui.Color.srgb(32u8, 107u8, 56u8, 1.0),
+        status_danger: ui.Color.srgb(197u8, 43u8, 48u8, 1.0),
+    }
+}
+
+priv fn tr(lang: Lang, en: str, pt: str) -> str {
+    match lang {
+        .En => en.clone(),
+        .Pt => pt.clone(),
+    }
+}
+
+priv fn tab_index(t: Tab) -> u64 {
+    match t {
+        .Communities => 0,
+        .PermitClasses => 1,
+        .Quarantine => 2,
+    }
+}
+
+priv fn tab_from_index(i: u64) -> Tab {
+    match i {
+        0 => .Communities,
+        1 => .PermitClasses,
+        _ => .Quarantine,
+    }
+}
+
+priv fn metric_index(m: ChartMetric) -> u64 {
+    match m {
+        .Volume => 0,
+        .TotalCost => 1,
+    }
+}
+
+priv fn metric_from_index(i: u64) -> ChartMetric {
+    if i == 1 { .TotalCost } else { .Volume }
+}
+
+priv fn sort_label(base: str, col: SortColumn, active_col: SortColumn, dir: SortDirection) -> str {
+    if col == active_col {
+        let dir_text = match dir {
+            .Desc => "desc",
+            .Asc => "asc",
+        }
+        "$base ($dir_text)"
+    } else {
+        base.clone()
+    }
+}
+
+priv fn panel_style(mut v: ui.View<Msg>, p: Palette, pad: f32) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.surface),
+        border: .Some(p.border),
+        border_w: 1.0,
+        radius: 8.0,
+        corners: .Rounded,
+        pad: ui.Insets.all(pad),
+    })
+}
+
+priv fn clamp_f32_min(val: f32, lo: f32) -> f32 {
+    if val < lo { lo } else { val }
+}
+
+priv fn draw_neutral_button(mut v: ui.View<Msg>, key: str, label: str, p: Palette, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(p.surface),
+        hover_bg: .Some(p.surface_subtle),
+        pressed_bg: .Some(p.selected_bg),
+        border: .Some(p.border_strong),
+        pressed_border: .Some(p.accent),
+        border_w: 1.0,
+        radius: 6.0,
+        corners: .Rounded,
+        pad: ui.Insets.xy(10.0, 6.0),
+        font: ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center),
+        color: .Some(p.ink_primary),
+    })
+    v.button_styled(key, label, st, move msg)
+}
+
+priv fn draw_civic_tabs(
+    mut v: ui.View<Msg>,
+    lang: Lang,
+    active_ix: u64,
+    is_compact: bool,
+    p: Palette,
+) {
+    let labels = match lang {
+        .En => ["Communities", "Permit Classes", "Quarantine"],
+        .Pt => ["Comunidades", "Classes de Alvará", "Quarentena"],
+    }
+    let rule_st = v.style(ui.Style { bg: .Some(p.border) })
+    let pad_x: f32 = if is_compact { 12.0 } else { 18.0 }
+    let font_pt: f32 = if is_compact { 12.0 } else { 13.0 }
+    v.col("main-tabs", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        v.row("items", ui.Box { w: .Fill, h: .Hug, gap: 4.0, align: .End }) { mut v =>
+            for i in 0..labels.len() {
+                let selected = i == active_ix
+                let ink = if selected { p.accent } else { p.ink_muted }
+                let face = if selected { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+                let bar_color = if selected { p.accent } else { ui.Color.clear() }
+                v.col_ix(i, ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                    let owner = v.scope_id().child("tab")
+                    let tab_st = v.style(ui.Style {
+                        pad: ui.Insets.xy(pad_x, 8.0),
+                        radius: 6.0,
+                        bg: .Some(ui.Color.clear()),
+                        hover_bg: .Some(p.surface_subtle),
+                        pressed_bg: .Some(p.selected_bg),
+                        font: ui.Font.sized(font_pt, face),
+                        color: .Some(ink),
+                        focus_for: owner,
+                    })
+                    v.button_styled("tab", labels[i], tab_st, Msg.SelectTab(tab_from_index(i)))
+                    v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                    let ind_st = v.style(ui.Style { bg: .Some(bar_color) })
+                    v.col("indicator", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: ind_st }) { mut v =>
+                        v.decorative()
+                    }
+                }
+            }
+        }
+        v.col("rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule_st }) { mut v =>
+            v.decorative()
+        }
+    }
+}
+
+priv fn draw_civic_segments(mut v: ui.View<Msg>, lang: Lang, active_ix: u64, p: Palette) {
+    let labels = match lang {
+        .En => ["Volume", "Value CAD"],
+        .Pt => ["Volume", "Valor CAD"],
+    }
+    let shell_st = v.style(ui.Style {
+        bg: .Some(p.surface_subtle),
+        border: .Some(p.border),
+        border_w: 1.0,
+        radius: 6.0,
+        corners: .Rounded,
+        pad: ui.Insets.all(2.0),
+    })
+    v.row("chart-metric", ui.Box { w: .Fixed { pt: 204.0 }, h: .Fixed { pt: 30.0 }, gap: 2.0, align: .Center, style: shell_st }) { mut v =>
+        for i in 0..labels.len() {
+            let selected = i == active_ix
+            let bg = if selected { p.accent } else { ui.Color.clear() }
+            let hover_bg = if selected { p.accent_hover } else { p.surface }
+            let pressed_bg = if selected { p.accent_pressed } else { p.selected_bg }
+            let fg = if selected { p.white } else { p.ink_secondary }
+            let face = if selected { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+            let btn_st = v.style(ui.Style {
+                bg: .Some(bg),
+                hover_bg: .Some(hover_bg),
+                pressed_bg: .Some(pressed_bg),
+                radius: 4.0,
+                corners: .Rounded,
+                pad: ui.Insets.xy(8.0, 4.0),
+                font: ui.Font.aligned(12.0, face, .Center),
+                color: .Some(fg),
+            })
+            v.col_ix(i, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.button_box("seg", labels[i], .Fill, .Fill, btn_st, Msg.SetChartMetric(metric_from_index(i)))
+                v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            }
+        }
+    }
+}
+
+priv fn draw_sort_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    base: str,
+    col: SortColumn,
+    width: f32,
+    s: State,
+    is_compact: bool,
+    p: Palette,
+) {
+    let active = s.sort_column == col
+    let label = sort_label(base, col, s.sort_column, s.sort_direction)
+    let bg = if active { p.accent } else { ui.Color.clear() }
+    let hover_bg = if active { p.accent_hover } else { p.surface }
+    let pressed_bg = if active { p.accent_pressed } else { p.selected_bg }
+    let fg = if active { p.white } else { p.ink_secondary }
+    let pad_x: f32 = if is_compact { 4.0 } else { 6.0 }
+    let font_pt: f32 = if is_compact { 11.5 } else { 12.0 }
+    let st = v.style(ui.Style {
+        bg: .Some(bg),
+        hover_bg: .Some(hover_bg),
+        pressed_bg: .Some(pressed_bg),
+        radius: 5.0,
+        corners: .Rounded,
+        pad: ui.Insets.xy(pad_x, 4.0),
+        font: ui.Font.aligned(font_pt, ui.FACE_SEMIBOLD, .Right),
+        color: .Some(fg),
+    })
+    v.col("wrap-$key", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 } }) { mut v =>
+        v.button_box(key, label, .Fill, .Fill, st, Msg.ToggleSort(col))
+        v.describe(if active { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+    }
+}
+
+priv fn draw_kpi_cell(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    value_color: ui.Color,
+    val_pt: f32,
+    p: Palette,
+) {
+    let lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let val_st = v.style(ui.Style {
+        font: ui.Font.sized(val_pt, ui.FACE_SEMIBOLD),
+        color: .Some(value_color),
+    })
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 3.0, pad: ui.Insets.xy(10.0, 4.0) }) { mut v =>
+        v.text_box("label", label, .Fill, .Hug, lbl_st)
+        v.text_box("value", value, .Fill, .Hug, val_st)
+    }
+}
+
+priv fn draw_kpi_strip(mut v: ui.View<Msg>, lang: Lang, report: PipelineReport, is_compact: bool, p: Palette) {
+    let q_color = if report.counts.quarantined > 0 { p.status_danger } else { p.status_ok }
+    let valid_text = format_u64_grouped(report.counts.valid)
+    let priced_text = format_u64_grouped(report.gold.total_cost_populated)
+    let total_text = format_cad_compact(report.gold.total_cost_cents)
+    let lead_text = format_opt_lead_days(report.gold.avg_lead_time_days)
+    let quar_text = format_u64_grouped(report.counts.quarantined)
+
+    let l_valid = tr(lang, "Valid", "Válidos")
+    let l_priced = tr(lang, "With cost", "Com custo informado")
+    let l_total = tr(lang, "Total value", "Valor total")
+    let l_lead = tr(lang, "Avg lead time", "Emissão média")
+    let l_quar = tr(lang, "Quarantined", "Quarentena")
+
+    if is_compact {
+        let strip_st = panel_style(mut v, p, 8.0)
+        v.col("kpi-strip", ui.Box { w: .Fill, h: .Hug, gap: 6.0, style: strip_st }) { mut v =>
+            v.row("kpi-row-1", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "kpi-valid", l_valid, valid_text, p.ink_primary, 17.0, p)
+                ui.kit.divider_v(mut v, "d1", .Light)
+                draw_kpi_cell(mut v, "kpi-priced", l_priced, priced_text, p.ink_primary, 17.0, p)
+            }
+            ui.kit.divider_h(mut v, "kh1", .Light)
+            v.row("kpi-row-2", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "kpi-total-cad", l_total, total_text, p.ink_primary, 17.0, p)
+                ui.kit.divider_v(mut v, "d2", .Light)
+                draw_kpi_cell(mut v, "kpi-lead", l_lead, lead_text, p.ink_primary, 17.0, p)
+            }
+            ui.kit.divider_h(mut v, "kh2", .Light)
+            v.row("kpi-row-3", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "kpi-quarantine", l_quar, quar_text, q_color, 17.0, p)
+            }
+        }
+        return
+    }
+
+    let strip_st = panel_style(mut v, p, 10.0)
+    v.row("kpi-strip", ui.Box { w: .Fill, h: .Fixed { pt: 72.0 }, align: .Center, style: strip_st }) { mut v =>
+        draw_kpi_cell(mut v, "kpi-valid", l_valid, valid_text, p.ink_primary, 18.0, p)
+        ui.kit.divider_v(mut v, "d1", .Light)
+        draw_kpi_cell(mut v, "kpi-priced", l_priced, priced_text, p.ink_primary, 18.0, p)
+        ui.kit.divider_v(mut v, "d2", .Light)
+        draw_kpi_cell(mut v, "kpi-total-cad", l_total, total_text, p.ink_primary, 18.0, p)
+        ui.kit.divider_v(mut v, "d3", .Light)
+        draw_kpi_cell(mut v, "kpi-lead", l_lead, lead_text, p.ink_primary, 18.0, p)
+        ui.kit.divider_v(mut v, "d4", .Light)
+        draw_kpi_cell(mut v, "kpi-quarantine", l_quar, quar_text, q_color, 18.0, p)
+    }
+}
+
+priv fn draw_search_bar(mut v: ui.View<Msg>, s: State, is_compact: bool, p: Palette) {
+    let field_id = v.scope_id().child("search")
+    let field_st = v.style(ui.Style {
+        bg: .Some(p.surface),
+        border: .Some(p.border_strong),
+        pressed_border: .Some(p.accent),
+        border_w: 1.0,
+        radius: 6.0,
+        corners: .Rounded,
+        pad: ui.Insets.xy(10.0, 6.0),
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_primary),
+        caret_ink: .Some(p.accent),
+        focus_for: field_id,
+    })
+    let box_w: ui.Sizing = if is_compact { .Fill } else { .Hug }
+    let input_w: ui.Sizing = if is_compact { .Fill } else { .Fixed { pt: 260.0 } }
+    v.row("search-controls", ui.Box { w: box_w, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+        v.col("search-box", ui.Box { w: input_w, h: .Hug }) { mut v =>
+            v.field(
+                "search",
+                tr(s.lang, "Filter by name or record", "Filtrar por nome ou registro"),
+                s.search,
+                ui.FieldSpec { style: field_st },
+                { move q => Msg.SetSearch(move q) },
+            )
+        }
+        if !s.search.is_empty() {
+            draw_neutral_button(mut v, "clear-search", tr(s.lang, "Clear", "Limpar"), p, Msg.ClearSearch)
+        }
+    }
+}
+
+priv fn draw_header(mut v: ui.View<Msg>, s: State, is_compact: bool, p: Palette) {
+    let title = tr(s.lang, "Building Permits — Calgary", "Alvarás de Construção — Calgary")
+    let title_pt: f32 = if is_compact { 18.0 } else { 22.0 }
+    let title_st = v.style(ui.Style {
+        font: ui.Font.sized(title_pt, ui.FACE_BOLD),
+        color: .Some(p.ink_primary),
+    })
+    let meta_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let meta_line = match s.report {
+        .Some(r) => {
+            let since_label = r.meta.since ?? tr(s.lang, "all", "todos")
+            let ts = format_timestamp_utc(r.meta.generated_at)
+            if is_compact {
+                match s.lang {
+                    .En => "schema v${r.meta.schema_version}  |  $ts  |  Since: $since_label",
+                    .Pt => "schema v${r.meta.schema_version}  |  $ts  |  Desde: $since_label",
+                }
+            } else {
+                match s.lang {
+                    .En => "schema v${r.meta.schema_version}  |  Generated: $ts  |  Since: $since_label  |  Pages: ${r.meta.pages_fetched}/${r.meta.pages_requested}",
+                    .Pt => "schema v${r.meta.schema_version}  |  Gerado: $ts  |  Desde: $since_label  |  Páginas: ${r.meta.pages_fetched}/${r.meta.pages_requested}",
+                }
+            }
+        },
+        .None => tr(
+            s.lang,
+            "Waiting for JSON report (schema v1)",
+            "Aguardando carregamento de relatório JSON (schema v1)",
+        ),
+    }
+
+    if is_compact {
+        v.col("header", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+            v.text_box("title", title, .Fill, .Hug, title_st)
+            v.text_box("meta", meta_line, .Fill, .Hug, meta_st)
+            draw_search_bar(mut v, s, true, p)
+        }
+        return
+    }
+
+    v.row("header", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 16.0 }) { mut v =>
+        v.col("title-group", ui.Box { w: .Fill, h: .Hug, gap: 3.0 }) { mut v =>
+            v.text_box("title", title, .Fill, .Hug, title_st)
+            v.text_box("meta", meta_line, .Fill, .Hug, meta_st)
+        }
+        draw_search_bar(mut v, s, false, p)
+    }
+}
+
+priv fn draw_ranking_panel(
+    mut v: ui.View<Msg>,
+    lang: Lang,
+    groups: [GroupAggregate],
+    metric: ChartMetric,
+    selected: Option<str>,
+    vw: f32,
+    outer_pad: f32,
+    is_compact: bool,
+    is_wide: bool,
+    p: Palette,
+) {
+    let panel_pad: f32 = if is_compact { 10.0 } else { 12.0 }
+    let st = panel_style(mut v, p, panel_pad)
+    let heading_st = v.style(ui.Style {
+        font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_primary),
+    })
+    let lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_secondary),
+    })
+    let lbl_sel_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.accent),
+    })
+    let val_st = v.style(ui.Style {
+        font: ui.Font.aligned(12.0, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_primary),
+    })
+    let track_st = v.style(ui.Style {
+        bg: .Some(p.surface_subtle),
+        radius: 4.0,
+        corners: .Rounded,
+    })
+    let bar_st = v.style(ui.Style {
+        bg: .Some(p.accent),
+        radius: 4.0,
+        corners: .Rounded,
+    })
+    let bars = top_chart_bars(groups, metric, CHART_TOP_N)
+    let label_w: f32 = if is_wide { 210.0 } else { 155.0 }
+    let val_w: f32 = 116.0
+    let track_w: f32 = if is_compact {
+        clamp_f32_min(vw - 2.0 * outer_pad - 2.0 * panel_pad - 14.0, 120.0)
+    } else {
+        clamp_f32_min(vw - 2.0 * outer_pad - 2.0 * panel_pad - label_w - val_w - 40.0, 120.0)
+    }
+
+    v.col("ranking-panel", ui.Box { w: .Fill, h: .Hug, gap: 6.0, style: st }) { mut v =>
+        let rank_title = tr(lang, "Top 10 Ranking", "Ranking Top 10")
+        if is_compact {
+            v.col("ranking-head", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                v.text_box("ranking-title", rank_title, .Fill, .Hug, heading_st)
+                draw_civic_segments(mut v, lang, metric_index(metric), p)
+            }
+        } else {
+            v.row("ranking-head", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("ranking-title", rank_title, heading_st)
+                draw_civic_segments(mut v, lang, metric_index(metric), p)
+            }
+        }
+        if bars.is_empty() {
+            let empty_st = v.style(ui.Style {
+                font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+                color: .Some(p.ink_muted),
+            })
+            v.text_box(
+                "ranking-empty",
+                tr(lang, "No group matches the current filter.", "Nenhum grupo corresponde ao filtro atual."),
+                .Fill,
+                .Hug,
+                empty_st,
+            )
+        } else {
+            v.col("ranking-bars", ui.Box { w: .Fill, h: .Hug, gap: if is_compact { 6.0 } else { 2.0 } }) { mut v =>
+                for i in 0..bars.len() {
+                    let b = bars[i]
+                    let is_sel = match selected {
+                        .Some(name) => name == b.label,
+                        .None => false,
+                    }
+                    let row_bg = if is_sel { p.selected_bg } else { p.surface }
+                    let row_st = v.style(ui.Style {
+                        bg: .Some(row_bg),
+                        hover_bg: .Some(p.surface_subtle),
+                        radius: 4.0,
+                        corners: .Rounded,
+                        pad: ui.Insets.xy(6.0, 2.0),
+                    })
+                    let fill_w: f32 = if b.ratio <= 0.0 {
+                        0.0
+                    } else if b.ratio >= 1.0 {
+                        track_w
+                    } else {
+                        let px = b.ratio * track_w
+                        if px < 3.0 { 3.0 } else { px }
+                    }
+                    if is_compact {
+                        v.col_ix(i, ui.Box { w: .Fill, h: .Hug, gap: 3.0, style: row_st }) { mut v =>
+                            v.on_click(Msg.SelectRow(b.label.clone()))
+                            v.row("top", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+                                v.text_box("lbl", b.label, .Fill, .Hug, if is_sel { lbl_sel_st } else { lbl_st })
+                                v.text_box("val", b.value_label, .Fixed { pt: 108.0 }, .Hug, val_st)
+                            }
+                            v.stack("track-stack", ui.Box { w: .Fixed { pt: track_w }, h: .Fixed { pt: 9.0 } }) { mut v =>
+                                v.rect("track", ui.Box { w: .Fixed { pt: track_w }, h: .Fixed { pt: 9.0 }, style: track_st })
+                                if fill_w > 0.0 {
+                                    v.rect("fill", ui.Box { w: .Fixed { pt: fill_w }, h: .Fixed { pt: 9.0 }, style: bar_st })
+                                }
+                            }
+                        }
+                    } else {
+                        v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, align: .Center, gap: 10.0, style: row_st }) { mut v =>
+                            v.on_click(Msg.SelectRow(b.label.clone()))
+                            v.text_box("lbl", b.label, .Fixed { pt: label_w }, .Hug, if is_sel { lbl_sel_st } else { lbl_st })
+                            v.stack("track-stack", ui.Box { w: .Fixed { pt: track_w }, h: .Fixed { pt: 10.0 } }) { mut v =>
+                                v.rect("track", ui.Box { w: .Fixed { pt: track_w }, h: .Fixed { pt: 10.0 }, style: track_st })
+                                if fill_w > 0.0 {
+                                    v.rect("fill", ui.Box { w: .Fixed { pt: fill_w }, h: .Fixed { pt: 10.0 }, style: bar_st })
+                                }
+                            }
+                            v.text_box("val", b.value_label, .Fixed { pt: val_w }, .Hug, val_st)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_detail_row(mut v: ui.View<Msg>, key: str, label: str, value: str, val_w: f32, p: Palette) {
+    let lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let val_st = v.style(ui.Style {
+        font: ui.Font.aligned(12.0, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_primary),
+    })
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+        v.text_box("k", label, .Fill, .Hug, lbl_st)
+        v.text_box("v", value, .Fixed { pt: val_w }, .Hug, val_st)
+    }
+}
+
+priv fn draw_detail_panel(
+    mut v: ui.View<Msg>,
+    lang: Lang,
+    detail: Option<GroupAggregate>,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    let st = panel_style(mut v, p, 14.0)
+    let title_st = v.style(ui.Style {
+        font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_primary),
+    })
+    let sub_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_muted),
+    })
+    let status_lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_secondary),
+    })
+    let status_cnt_st = v.style(ui.Style {
+        font: ui.Font.aligned(12.0, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_primary),
+    })
+    let panel_w: ui.Sizing = if is_wide { .Fixed { pt: 368.0 } } else { .Fill }
+    let panel_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+    let val_w: f32 = if is_compact { 174.0 } else { 196.0 }
+
+    v.col("detail-panel", ui.Box { w: panel_w, h: panel_h, gap: 7.0, style: st }) { mut v =>
+        match detail {
+            .None => {
+                v.text_box("det-empty-title", tr(lang, "Group details", "Detalhes do grupo"), .Fill, .Hug, title_st)
+                v.text_box(
+                    "det-empty-msg",
+                    tr(
+                        lang,
+                        "Select a row in the table or ranking to inspect metrics and status.",
+                        "Selecione uma linha na tabela ou no ranking para inspecionar métricas e status.",
+                    ),
+                    .Fill,
+                    .Hug,
+                    sub_st,
+                )
+            },
+            .Some(g) => {
+                v.text_box("det-name", g.name, .Fill, .Hug, title_st)
+                draw_detail_row(mut v, "d-total", tr(lang, "Permits", "Alvarás"), format_u64_grouped(g.total_permits), val_w, p)
+                draw_detail_row(mut v, "d-priced", tr(lang, "With cost", "Com custo"), format_u64_grouped(g.cost_populated_count), val_w, p)
+                draw_detail_row(mut v, "d-sum", "Total CAD", format_cad_exact(g.total_cost_cents), val_w, p)
+                draw_detail_row(mut v, "d-min", tr(lang, "Min CAD", "Mínimo CAD"), format_opt_cad_exact(g.min_cost_cents), val_w, p)
+                draw_detail_row(mut v, "d-avg", tr(lang, "Avg CAD", "Médio CAD"), format_opt_cad_exact(g.avg_cost_cents), val_w, p)
+                draw_detail_row(mut v, "d-max", tr(lang, "Max CAD", "Máximo CAD"), format_opt_cad_exact(g.max_cost_cents), val_w, p)
+                draw_detail_row(mut v, "d-issued", tr(lang, "Issued", "Emitidos"), format_u64_grouped(g.issued_count), val_w, p)
+                draw_detail_row(mut v, "d-lead", tr(lang, "Avg lead time", "Tempo médio"), format_opt_lead_days(g.avg_lead_time_days), val_w, p)
+                ui.kit.divider_h(mut v, "det-div", .Light)
+                v.text_box("det-status-hdr", tr(lang, "Status breakdown", "Distribuição por status"), .Fill, .Hug, sub_st)
+                if is_wide {
+                    v.scroll("det-status-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                        v.col("det-status-list", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                            for i in 0..g.by_status.len() {
+                                let sc = g.by_status[i]
+                                v.row_ix(i, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 6.0 }) { mut v =>
+                                    v.text_box("status", sc.status, .Fill, .Hug, status_lbl_st)
+                                    v.text_box("count", format_u64_grouped(sc.count), .Fixed { pt: 64.0 }, .Hug, status_cnt_st)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    v.col("det-status-list", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                        for i in 0..g.by_status.len() {
+                            let sc = g.by_status[i]
+                            v.row_ix(i, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 6.0 }) { mut v =>
+                                v.text_box("status", sc.status, .Fill, .Hug, status_lbl_st)
+                                v.text_box("count", format_u64_grouped(sc.count), .Fixed { pt: 64.0 }, .Hug, status_cnt_st)
+                            }
+                        }
+                    }
+                }
+            },
+        }
+    }
+}
+
+priv fn draw_group_rows(
+    mut v: ui.View<Msg>,
+    groups: [GroupAggregate],
+    selected: Option<str>,
+    vol_w: f32,
+    cost_w: f32,
+    lead_w: f32,
+    is_compact: bool,
+    p: Palette,
+) {
+    let name_pt: f32 = if is_compact { 12.0 } else { 13.0 }
+    let num_pt: f32 = if is_compact { 11.5 } else { 12.0 }
+    let cell_name_st = v.style(ui.Style {
+        font: ui.Font.sized(name_pt, ui.FACE_MEDIUM),
+        color: .Some(p.ink_primary),
+    })
+    let cell_num_st = v.style(ui.Style {
+        font: ui.Font.aligned(num_pt, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_secondary),
+    })
+    v.col("group-rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        for i in 0..groups.len() {
+            let g = groups[i]
+            let is_sel = match selected {
+                .Some(name) => name == g.name,
+                .None => false,
+            }
+            let row_bg = if is_sel { p.selected_bg } else { p.surface }
+            let row_pad_x: f32 = if is_compact { 6.0 } else { 10.0 }
+            let row_gap: f32 = if is_compact { 4.0 } else { 8.0 }
+            let row_st = v.style(ui.Style {
+                bg: .Some(row_bg),
+                hover_bg: .Some(p.surface_subtle),
+                pad: ui.Insets.xy(row_pad_x, 6.0),
+            })
+            let cost_text = if is_compact {
+                format_cad_compact(g.total_cost_cents)
+            } else {
+                format_cad_exact(g.total_cost_cents)
+            }
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: row_gap, style: row_st }) { mut v =>
+                v.on_click(Msg.SelectRow(g.name.clone()))
+                v.text_box("name", g.name, .Fill, .Hug, cell_name_st)
+                v.text_box("vol", format_u64_grouped(g.total_permits), .Fixed { pt: vol_w }, .Hug, cell_num_st)
+                v.text_box("cost", cost_text, .Fixed { pt: cost_w }, .Hug, cell_num_st)
+                v.text_box("lead", format_opt_lead_days(g.avg_lead_time_days), .Fixed { pt: lead_w }, .Hug, cell_num_st)
+            }
+            ui.kit.divider_h(mut v, "sep-$i", .Light)
+        }
+    }
+}
+
+priv fn draw_groups_table(
+    mut v: ui.View<Msg>,
+    groups: [GroupAggregate],
+    s: State,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    let row_pad_x: f32 = if is_compact { 6.0 } else { 10.0 }
+    let row_gap: f32 = if is_compact { 4.0 } else { 8.0 }
+    let st = panel_style(mut v, p, 0.0)
+    let hdr_st = v.style(ui.Style {
+        bg: .Some(p.surface_subtle),
+        pad: ui.Insets.xy(row_pad_x, 5.0),
+    })
+    let hdr_lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_secondary),
+    })
+    let vol_w: f32 = if is_compact { 86.0 } else { 114.0 }
+    let cost_w: f32 = if is_compact { 90.0 } else { 190.0 }
+    let lead_w: f32 = if is_compact { 86.0 } else { 142.0 }
+    let vol_lbl = if is_compact { "Vol." } else { "Volume" }
+    let cost_lbl = if is_compact { "CAD" } else { "Total CAD" }
+    let lead_lbl = if is_compact {
+        tr(s.lang, "Days", "Dias")
+    } else {
+        tr(s.lang, "Lead Time", "Tempo médio")
+    }
+    let panel_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+
+    v.col("groups-table-panel", ui.Box { w: .Fill, h: panel_h, style: st }) { mut v =>
+        v.row("table-head", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, align: .Center, gap: row_gap, style: hdr_st }) { mut v =>
+            v.text_box("col-name", tr(s.lang, "Name", "Nome"), .Fill, .Hug, hdr_lbl_st)
+            draw_sort_button(mut v, "sort-vol", vol_lbl, .Volume, vol_w, s, is_compact, p)
+            draw_sort_button(mut v, "sort-cost", cost_lbl, .TotalCost, cost_w, s, is_compact, p)
+            draw_sort_button(mut v, "sort-lead", lead_lbl, .AvgLeadTime, lead_w, s, is_compact, p)
+        }
+        if groups.is_empty() {
+            v.col("filter-empty-wrap", ui.Box { w: .Fill, h: .Fixed { pt: 180.0 } }) { mut v =>
+                ui.kit.empty_state(
+                    mut v,
+                    "no-filter-match",
+                    "",
+                    tr(s.lang, "No matching results", "Nenhum resultado encontrado"),
+                    tr(
+                        s.lang,
+                        "Adjust or clear the search filter to show groups.",
+                        "Ajuste ou limpe o filtro de busca para exibir os grupos.",
+                    ),
+                    tr(s.lang, "Clear filter", "Limpar filtro"),
+                    .Light,
+                    .Some(Msg.ClearSearch),
+                )
+            }
+        } else if is_wide {
+            v.scroll("group-table-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                draw_group_rows(mut v, groups, s.selected_group, vol_w, cost_w, lead_w, false, p)
+            }
+        } else {
+            draw_group_rows(mut v, groups, s.selected_group, vol_w, cost_w, lead_w, is_compact, p)
+        }
+    }
+}
+
+priv fn draw_quarantine_view(
+    mut v: ui.View<Msg>,
+    report: PipelineReport,
+    s: State,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    if report.quarantine.total == 0 {
+        let st = panel_style(mut v, p, 16.0)
+        v.col("quarantine-empty-panel", ui.Box { w: .Fill, h: .Fixed { pt: 260.0 }, style: st }) { mut v =>
+            ui.kit.empty_state(
+                mut v,
+                "quarantine-empty",
+                "",
+                tr(s.lang, "No quarantined records", "Nenhum registro em quarentena"),
+                tr(
+                    s.lang,
+                    "All records in this report passed quality rules.",
+                    "Todos os registros deste relatório atenderam às regras de qualidade.",
+                ),
+                "",
+                .Light,
+                .None,
+            )
+        }
+        return
+    }
+    let summary_st = panel_style(mut v, p, 12.0)
+    let hdr_st = v.style(ui.Style {
+        font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_primary),
+    })
+    let reason_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.status_danger),
+    })
+    let cnt_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_TABULAR_MONO),
+        color: .Some(p.ink_primary),
+    })
+    let wrap_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+    v.col("quarantine-wrap", ui.Box { w: .Fill, h: wrap_h, gap: 10.0 }) { mut v =>
+        let q_title = match s.lang {
+            .En => "Quarantine reasons (${format_u64_grouped(report.quarantine.total)} records)",
+            .Pt => "Motivos de quarentena (${format_u64_grouped(report.quarantine.total)} registros)",
+        }
+        v.col("quarantine-summary", ui.Box { w: .Fill, h: .Hug, gap: 6.0, style: summary_st }) { mut v =>
+            v.text_box("q-sum-title", q_title, .Fill, .Hug, hdr_st)
+            if is_compact {
+                v.col("q-reasons", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
+                    for i in 0..report.quarantine.by_reason.len() {
+                        let rc = report.quarantine.by_reason[i]
+                        v.row_ix(i, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 8.0 }) { mut v =>
+                            v.text_box("reason", rc.reason, .Fill, .Hug, reason_st)
+                            v.text_box("count", format_u64_grouped(rc.count), .Fixed { pt: 64.0 }, .Hug, cnt_st)
+                        }
+                    }
+                }
+            } else {
+                v.row("q-reasons", ui.Box { w: .Fill, h: .Hug, gap: 16.0, align: .Center }) { mut v =>
+                    for i in 0..report.quarantine.by_reason.len() {
+                        let rc = report.quarantine.by_reason[i]
+                        v.row_ix(i, ui.Box { w: .Hug, h: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                            v.text("reason", rc.reason, reason_st)
+                            v.text("count", "(${format_u64_grouped(rc.count)})", cnt_st)
+                        }
+                    }
+                }
+            }
+        }
+        let table_st = panel_style(mut v, p, 0.0)
+        let tbl_hdr_st = v.style(ui.Style {
+            bg: .Some(p.surface_subtle),
+            pad: ui.Insets.xy(10.0, 6.0),
+        })
+        let tbl_hdr_txt = v.style(ui.Style {
+            font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+            color: .Some(p.ink_secondary),
+        })
+        let id_st = v.style(ui.Style {
+            font: ui.Font.sized(12.0, ui.FACE_TABULAR_MONO),
+            color: .Some(p.ink_primary),
+        })
+        let detail_st = v.style(ui.Style {
+            font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+            color: .Some(p.ink_secondary),
+        })
+        let records = visible_quarantine_records(s)
+        let tbl_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+        let missing_lbl = tr(s.lang, "(missing)", "(ausente)")
+        v.col("quarantine-table", ui.Box { w: .Fill, h: tbl_h, style: table_st }) { mut v =>
+            if !is_compact {
+                v.row("q-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0, style: tbl_hdr_st }) { mut v =>
+                    v.text_box("h-id", tr(s.lang, "Permit", "Alvará"), .Fixed { pt: 164.0 }, .Hug, tbl_hdr_txt)
+                    v.text_box("h-reason", tr(s.lang, "Reason", "Motivo"), .Fixed { pt: 236.0 }, .Hug, tbl_hdr_txt)
+                    v.text_box("h-detail", tr(s.lang, "Detail", "Detalhe"), .Fill, .Hug, tbl_hdr_txt)
+                }
+            }
+            if records.is_empty() {
+                v.col("q-filter-empty-wrap", ui.Box { w: .Fill, h: .Fixed { pt: 180.0 } }) { mut v =>
+                    ui.kit.empty_state(
+                        mut v,
+                        "q-no-match",
+                        "",
+                        tr(s.lang, "No matching records", "Nenhum registro encontrado"),
+                        tr(
+                            s.lang,
+                            "No quarantined record matches the current filter.",
+                            "Nenhum registro em quarentena corresponde ao filtro informado.",
+                        ),
+                        tr(s.lang, "Clear filter", "Limpar filtro"),
+                        .Light,
+                        .Some(Msg.ClearSearch),
+                    )
+                }
+            } else if is_wide {
+                v.scroll("quarantine-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.col("q-rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                        for i in 0..records.len() {
+                            let rec = records[i]
+                            let row_st = v.style(ui.Style {
+                                bg: .Some(p.surface),
+                                pad: ui.Insets.xy(10.0, 6.0),
+                            })
+                            let permit_label = if rec.permit_num.is_empty() { missing_lbl } else { rec.permit_num }
+                            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0, style: row_st }) { mut v =>
+                                v.text_box("id", permit_label, .Fixed { pt: 164.0 }, .Hug, id_st)
+                                v.text_box("reason", rec.reason, .Fixed { pt: 236.0 }, .Hug, reason_st)
+                                v.text_box("detail", rec.detail, .Fill, .Hug, detail_st)
+                            }
+                            ui.kit.divider_h(mut v, "q-sep-$i", .Light)
+                        }
+                    }
+                }
+            } else {
+                v.col("q-rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                    for i in 0..records.len() {
+                        let rec = records[i]
+                        let row_st = v.style(ui.Style {
+                            bg: .Some(p.surface),
+                            pad: ui.Insets.xy(10.0, 8.0),
+                        })
+                        let permit_label = if rec.permit_num.is_empty() { missing_lbl } else { rec.permit_num }
+                        if is_compact {
+                            v.col_ix(i, ui.Box { w: .Fill, h: .Hug, gap: 4.0, style: row_st }) { mut v =>
+                                v.text_box("id", permit_label, .Fill, .Hug, id_st)
+                                v.text_box("reason", rec.reason, .Fill, .Hug, reason_st)
+                                v.text_box("detail", rec.detail, .Fill, .Hug, detail_st)
+                            }
+                        } else {
+                            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0, style: row_st }) { mut v =>
+                                v.text_box("id", permit_label, .Fixed { pt: 164.0 }, .Hug, id_st)
+                                v.text_box("reason", rec.reason, .Fixed { pt: 236.0 }, .Hug, reason_st)
+                                v.text_box("detail", rec.detail, .Fill, .Hug, detail_st)
+                            }
+                        }
+                        ui.kit.divider_h(mut v, "q-sep-$i", .Light)
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_body_content(
+    mut v: ui.View<Msg>,
+    s: State,
+    vw: f32,
+    outer_pad: f32,
+    is_compact: bool,
+    is_wide: bool,
+    p: Palette,
+) {
+    draw_header(mut v, s, is_compact, p)
+    match s.status {
+        .Empty => {
+            let st = panel_style(mut v, p, 16.0)
+            let empty_h: ui.Sizing = if is_wide { .Fill } else { .Fixed { pt: 320.0 } }
+            v.col("empty-panel", ui.Box { w: .Fill, h: empty_h, style: st }) { mut v =>
+                ui.kit.empty_state(
+                    mut v,
+                    "empty-state",
+                    "",
+                    tr(s.lang, "No report loaded", "Nenhum relatório carregado"),
+                    tr(
+                        s.lang,
+                        "Use the top toolbar to reload or load a local JSON file.",
+                        "Use Recarregar ou Carregar JSON local na barra superior.",
+                    ),
+                    "",
+                    .Light,
+                    .None,
+                )
+            }
+        },
+        .Error { message } => {
+            ui.kit.callout(
+                mut v,
+                "error-callout",
+                .Danger,
+                tr(s.lang, "Failed to load report", "Erro ao carregar relatório"),
+                message,
+                .Light,
+            )
+        },
+        .Ready => {
+            if s.report is .Some(report) {
+                draw_kpi_strip(mut v, s.lang, report, is_compact, p)
+                draw_civic_tabs(mut v, s.lang, tab_index(s.active_tab), is_compact, p)
+                match s.active_tab {
+                    .Quarantine => draw_quarantine_view(mut v, report, s, is_wide, is_compact, p),
+                    .Communities | .PermitClasses => {
+                        let groups = visible_groups(s)
+                        let detail = selected_group_detail(s)
+                        draw_ranking_panel(mut v, s.lang, groups, s.chart_metric, s.selected_group, vw, outer_pad, is_compact, is_wide, p)
+                        if is_wide {
+                            v.row("main-split", ui.Box { w: .Fill, h: .Fill, gap: 12.0, align: .Start }) { mut v =>
+                                draw_groups_table(mut v, groups, s, true, false, p)
+                                draw_detail_panel(mut v, s.lang, detail, true, false, p)
+                            }
+                        } else {
+                            v.col("main-stack", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                                draw_detail_panel(mut v, s.lang, detail, false, is_compact, p)
+                                draw_groups_table(mut v, groups, s, false, is_compact, p)
+                            }
+                        }
+                    },
+                }
+            }
+        },
+    }
+}
+
+/// Declares the responsive Calgary Building Permits dashboard UI following `DESIGN.md`.
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let raw_vw = v.width()
+    let vw: f32 = if raw_vw > 0.0 { raw_vw } else { 1280.0 }
+    let is_compact = vw < 768.0
+    let is_wide = vw >= 1024.0
+    let outer_pad: f32 = if is_compact { 10.0 } else { 16.0 }
+    let p = light_palette()
+
+    if is_wide {
+        let root_st = v.style(ui.Style {
+            bg: .Some(p.bg),
+            pad: ui.Insets.all(outer_pad),
+        })
+        v.col("root", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: root_st }) { mut v =>
+            draw_body_content(mut v, s, vw, outer_pad, false, true, p)
+        }
+    } else {
+        let bg_st = v.style(ui.Style { bg: .Some(p.bg) })
+        let inner_st = v.style(ui.Style {
+            bg: .Some(p.bg),
+            pad: ui.Insets.all(outer_pad),
+        })
+        v.col("root-wrap", ui.Box { w: .Fill, h: .Fill, style: bg_st }) { mut v =>
+            v.scroll("page-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.col("page-body", ui.Box { w: .Fill, h: .Hug, gap: 10.0, style: inner_st }) { mut v =>
+                    draw_body_content(mut v, s, vw, outer_pad, is_compact, false, p)
+                }
+            }
+        }
+    }
+}
+
+pub fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s, move msg)
+    cmds
+}

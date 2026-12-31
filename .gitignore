@@ -1,0 +1,13 @@
+# Local third-party skills (not published to portfolio)
+.agent/skills/
+
+# Generated reports and local build outputs
+out/
+.blood/
+target/
+*.o
+*.wasm
+
+# Explicitly allow static portfolio bundle artifacts
+!site/app/dashboard.wasm
+!site/app/data/*.json
