@@ -4,6 +4,11 @@ A data engineering pipeline and interactive WebAssembly dashboard written in **1
 
 Built as a practical systems-language ETL experiment with zero JavaScript frameworks, zero Node/npm dependencies, strict domain validation, and bilingual **`EN | PT`** support (English default) across both the static case study and the Wasm dashboard.
 
+## Live Demo
+
+- **Case Study (`EN | PT`):** https://calgary-permits-etl.vercel.app/
+- **Interactive Wasm Dashboard:** https://calgary-permits-etl.vercel.app/app/
+
 ## Verified Metrics
 
 | Metric | Value |
