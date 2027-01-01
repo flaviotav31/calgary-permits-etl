@@ -1,0 +1,413 @@
+namespace calgary_permits_etl
+
+pub const UNKNOWN_CONTRACTOR_SK: u64 = 0
+pub const UNKNOWN_CONTRACTOR_LABEL: str = "UNKNOWN / OWNER-BUILDER"
+
+@derive(Eq, Show, std.Json)
+pub struct DimGeographyRow {
+    pub geography_sk: u64,
+    pub community_code: Option<str> = .None,
+    pub community_name: str,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct DimPermitClassRow {
+    pub permit_class_sk: u64,
+    pub permit_class: str,
+    pub permit_class_group: Option<str> = .None,
+    pub permit_class_mapped: Option<str> = .None,
+    pub permit_type: Option<str> = .None,
+    pub work_class: Option<str> = .None,
+    pub work_class_group: Option<str> = .None,
+    pub is_digital_intake_9999: bool,
+    pub is_unspecified_class: bool,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct DimContractorRow {
+    pub contractor_sk: u64,
+    pub contractor_name: str,
+    pub is_known: bool,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct DimPropertyRow {
+    pub property_sk: u64,
+    pub original_address: Option<str> = .None,
+    pub community_code: Option<str> = .None,
+    pub lat_micro: i64,
+    pub lon_micro: i64,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct DimStatusRow {
+    pub status_sk: u64,
+    pub status_current: str,
+    pub lifecycle_stage: str,
+    pub is_terminal: bool,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct FctPermitRow {
+    pub permit_num: str,
+    pub geography_sk: u64,
+    pub permit_class_sk: u64,
+    pub contractor_sk: u64,
+    pub property_sk: u64,
+    pub status_sk: u64,
+    pub applied_date: str,
+    pub issued_date: Option<str> = .None,
+    pub completed_date: Option<str> = .None,
+    pub est_project_cost_cents: Option<i64> = .None,
+    pub housing_units: Option<u64> = .None,
+    pub total_sqft_x100: Option<i64> = .None,
+    pub lead_time_days: Option<i64> = .None,
+    pub is_open_lead: bool,
+    pub soft_flags: Vec<str> = [],
+}
+
+@derive(Eq, Show)
+pub struct DimensionalMart {
+    pub dim_geography: Vec<DimGeographyRow>,
+    pub dim_permit_class: Vec<DimPermitClassRow>,
+    pub dim_contractor: Vec<DimContractorRow>,
+    pub dim_property: Vec<DimPropertyRow>,
+    pub dim_status: Vec<DimStatusRow>,
+    pub fct_permits: Vec<FctPermitRow>,
+    pub leads_open_projects: Vec<OpenLead>,
+}
+
+priv fn opt_str_key(v: Option<str>) -> str {
+    match v {
+        .Some(s) => s.clone(),
+        .None => "",
+    }
+}
+
+priv fn geo_key(p: CleanPermit) -> str {
+    "${p.community_name}\u{1f}${opt_str_key(p.community_code)}"
+}
+
+priv fn permit_class_key(p: CleanPermit) -> str {
+    "${p.permit_class}\u{1f}${opt_str_key(p.permit_class_group)}\u{1f}${opt_str_key(p.permit_class_mapped)}\u{1f}${opt_str_key(p.permit_type)}\u{1f}${opt_str_key(p.work_class)}\u{1f}${opt_str_key(p.work_class_group)}"
+}
+
+priv fn property_key(p: CleanPermit) -> str {
+    let lat: i64 = p.lat_micro
+    let lon: i64 = p.lon_micro
+    "${opt_str_key(p.original_address)}\u{1f}${opt_str_key(p.community_code)}\u{1f}$lat\u{1f}$lon"
+}
+
+/// Builds a deterministic Star Schema mart from validated Silver permits.
+/// All surrogate keys are assigned after sorting natural keys (zero hash-order dependence).
+pub fn build_dimensional_mart(permits: [CleanPermit], key: std.crypto.SipKey) -> DimensionalMart fails { std.Overflow } {
+    let geo_seen = std.SecureMap.with_key<str, u64>(key)
+    let geo_raw: Vec<DimGeographyRow> = []
+    let geo_keys: Vec<str> = []
+
+    let pc_seen = std.SecureMap.with_key<str, u64>(key)
+    let pc_raw: Vec<DimPermitClassRow> = []
+    let pc_keys: Vec<str> = []
+
+    let contr_seen = std.SecureMap.with_key<str, u64>(key)
+    let contr_names: Vec<str> = []
+
+    let prop_seen = std.SecureMap.with_key<str, u64>(key)
+    let prop_raw: Vec<DimPropertyRow> = []
+    let prop_keys: Vec<str> = []
+
+    let status_seen = std.SecureMap.with_key<str, u64>(key)
+    let status_names: Vec<str> = []
+
+    for p in permits {
+        let gk = geo_key(p)
+        if geo_seen.index_of_str_opt(gk) is .None {
+            geo_seen.insert(gk.clone(), geo_raw.len())
+            geo_keys.push(gk)
+            geo_raw.push(DimGeographyRow {
+                geography_sk: 0,
+                community_code: p.community_code.clone(),
+                community_name: p.community_name.clone(),
+            })
+        }
+
+        let pck = permit_class_key(p)
+        if pc_seen.index_of_str_opt(pck) is .None {
+            pc_seen.insert(pck.clone(), pc_raw.len())
+            pc_keys.push(pck)
+            pc_raw.push(DimPermitClassRow {
+                permit_class_sk: 0,
+                permit_class: p.permit_class.clone(),
+                permit_class_group: p.permit_class_group.clone(),
+                permit_class_mapped: p.permit_class_mapped.clone(),
+                permit_type: p.permit_type.clone(),
+                work_class: p.work_class.clone(),
+                work_class_group: p.work_class_group.clone(),
+                is_digital_intake_9999: p.permit_class == "9999 Online",
+                is_unspecified_class: p.permit_class == "9999 - Unspecified",
+            })
+        }
+
+        if p.contractor_name is .Some(cn) {
+            if contr_seen.index_of_str_opt(cn) is .None {
+                contr_seen.insert(cn.clone(), contr_names.len())
+                contr_names.push(cn.clone())
+            }
+        }
+
+        let prk = property_key(p)
+        if prop_seen.index_of_str_opt(prk) is .None {
+            let lat: i64 = p.lat_micro
+            let lon: i64 = p.lon_micro
+            prop_seen.insert(prk.clone(), prop_raw.len())
+            prop_keys.push(prk)
+            prop_raw.push(DimPropertyRow {
+                property_sk: 0,
+                original_address: p.original_address.clone(),
+                community_code: p.community_code.clone(),
+                lat_micro: lat,
+                lon_micro: lon,
+            })
+        }
+
+        if status_seen.index_of_str_opt(p.status_current) is .None {
+            status_seen.insert(p.status_current.clone(), status_names.len())
+            status_names.push(p.status_current.clone())
+        }
+    }
+
+    // Sort natural keys and assign deterministic surrogate keys 1..=N (0 sentinel for contractor).
+    geo_keys.sort_by(|a, b| std.Ord.cmp(a, b))
+    let geo_sk_map = std.SecureMap.with_key<str, u64>(key)
+    let dim_geography: Vec<DimGeographyRow> = Vec.with_capacity<DimGeographyRow>(geo_keys.len())
+    for i in 0..geo_keys.len() {
+        let gk = geo_keys[i]
+        let sk = i + 1
+        geo_sk_map.insert(gk.clone(), sk)
+        let orig_idx = geo_seen.get_cloned_str(gk) ?? 0
+        let r = geo_raw[orig_idx]
+        dim_geography.push(DimGeographyRow {
+            geography_sk: sk,
+            community_code: r.community_code.clone(),
+            community_name: r.community_name.clone(),
+        })
+    }
+
+    pc_keys.sort_by(|a, b| std.Ord.cmp(a, b))
+    let pc_sk_map = std.SecureMap.with_key<str, u64>(key)
+    let dim_permit_class: Vec<DimPermitClassRow> = Vec.with_capacity<DimPermitClassRow>(pc_keys.len())
+    for i in 0..pc_keys.len() {
+        let pck = pc_keys[i]
+        let sk = i + 1
+        pc_sk_map.insert(pck.clone(), sk)
+        let orig_idx = pc_seen.get_cloned_str(pck) ?? 0
+        let r = pc_raw[orig_idx]
+        dim_permit_class.push(DimPermitClassRow {
+            permit_class_sk: sk,
+            permit_class: r.permit_class.clone(),
+            permit_class_group: r.permit_class_group.clone(),
+            permit_class_mapped: r.permit_class_mapped.clone(),
+            permit_type: r.permit_type.clone(),
+            work_class: r.work_class.clone(),
+            work_class_group: r.work_class_group.clone(),
+            is_digital_intake_9999: r.is_digital_intake_9999,
+            is_unspecified_class: r.is_unspecified_class,
+        })
+    }
+
+    contr_names.sort_by(|a, b| std.Ord.cmp(a, b))
+    let contr_sk_map = std.SecureMap.with_key<str, u64>(key)
+    let dim_contractor: Vec<DimContractorRow> = Vec.with_capacity<DimContractorRow>(contr_names.len() + 1)
+    dim_contractor.push(DimContractorRow {
+        contractor_sk: UNKNOWN_CONTRACTOR_SK,
+        contractor_name: UNKNOWN_CONTRACTOR_LABEL,
+        is_known: false,
+    })
+    for i in 0..contr_names.len() {
+        let cn = contr_names[i]
+        let sk = i + 1
+        contr_sk_map.insert(cn.clone(), sk)
+        dim_contractor.push(DimContractorRow {
+            contractor_sk: sk,
+            contractor_name: cn.clone(),
+            is_known: true,
+        })
+    }
+
+    prop_keys.sort_by(|a, b| std.Ord.cmp(a, b))
+    let prop_sk_map = std.SecureMap.with_key<str, u64>(key)
+    let dim_property: Vec<DimPropertyRow> = Vec.with_capacity<DimPropertyRow>(prop_keys.len())
+    for i in 0..prop_keys.len() {
+        let prk = prop_keys[i]
+        let sk = i + 1
+        prop_sk_map.insert(prk.clone(), sk)
+        let orig_idx = prop_seen.get_cloned_str(prk) ?? 0
+        let r = prop_raw[orig_idx]
+        dim_property.push(DimPropertyRow {
+            property_sk: sk,
+            original_address: r.original_address.clone(),
+            community_code: r.community_code.clone(),
+            lat_micro: r.lat_micro,
+            lon_micro: r.lon_micro,
+        })
+    }
+
+    status_names.sort_by(|a, b| std.Ord.cmp(a, b))
+    let status_sk_map = std.SecureMap.with_key<str, u64>(key)
+    let dim_status: Vec<DimStatusRow> = Vec.with_capacity<DimStatusRow>(status_names.len())
+    for i in 0..status_names.len() {
+        let sn = status_names[i]
+        let sk = i + 1
+        status_sk_map.insert(sn.clone(), sk)
+        dim_status.push(DimStatusRow {
+            status_sk: sk,
+            status_current: sn.clone(),
+            lifecycle_stage: status_lifecycle_stage(sn),
+            is_terminal: is_terminal_status(sn),
+        })
+    }
+
+    let fct_permits: Vec<FctPermitRow> = Vec.with_capacity<FctPermitRow>(permits.len())
+    for p in permits {
+        let geo_sk = geo_sk_map.get_cloned_str(geo_key(p)) ?? 0
+        let pc_sk = pc_sk_map.get_cloned_str(permit_class_key(p)) ?? 0
+        let contr_sk: u64 = match p.contractor_name {
+            .Some(cn) => contr_sk_map.get_cloned_str(cn) ?? UNKNOWN_CONTRACTOR_SK,
+            .None => UNKNOWN_CONTRACTOR_SK,
+        }
+        let prop_sk = prop_sk_map.get_cloned_str(property_key(p)) ?? 0
+        let status_sk = status_sk_map.get_cloned_str(p.status_current) ?? 0
+        let cost_opt: Option<i64> = match p.est_project_cost {
+            .Some(c) => {
+                let v: i64 = c
+                .Some(v)
+            },
+            .None => .None,
+        }
+        let sqft_opt: Option<i64> = match p.total_sqft_x100 {
+            .Some(v) => {
+                let n: i64 = v
+                .Some(n)
+            },
+            .None => .None,
+        }
+        let lead_days: Option<i64> = match p.issued_day {
+            .Some(id) => .Some(id - p.applied_day),
+            .None => .None,
+        }
+        fct_permits.push(FctPermitRow {
+            permit_num: p.permit_num.clone(),
+            geography_sk: geo_sk,
+            permit_class_sk: pc_sk,
+            contractor_sk: contr_sk,
+            property_sk: prop_sk,
+            status_sk,
+            applied_date: p.applied_date.clone(),
+            issued_date: p.issued_date.clone(),
+            completed_date: p.completed_date.clone(),
+            est_project_cost_cents: cost_opt,
+            housing_units: p.housing_units,
+            total_sqft_x100: sqft_opt,
+            lead_time_days: lead_days,
+            is_open_lead: is_open_lead(p),
+            soft_flags: compute_soft_flags(p),
+        })
+    }
+    fct_permits.sort_by(|a, b| {
+        std.Ord.cmp(b.applied_date, a.applied_date).then(std.Ord.cmp(a.permit_num, b.permit_num))
+    })
+
+    let full_leads = build_open_leads(permits, 0)?
+    DimensionalMart {
+        dim_geography,
+        dim_permit_class,
+        dim_contractor,
+        dim_property,
+        dim_status,
+        fct_permits,
+        leads_open_projects: full_leads.items,
+    }
+}
+
+priv fn join_mart_path(dir: str, filename: str) -> str {
+    if dir == "/" {
+        "/$filename"
+    } else {
+        "$dir/$filename"
+    }
+}
+
+priv fn encode_jsonl_geo(rows: [DimGeographyRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_pc(rows: [DimPermitClassRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_contractor(rows: [DimContractorRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_property(rows: [DimPropertyRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_status(rows: [DimStatusRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_fct(rows: [FctPermitRow]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+priv fn encode_jsonl_leads(rows: [OpenLead]) -> str {
+    let out = ""
+    for r in rows {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    }
+    out
+}
+
+/// Atomically writes all 7 Star Schema JSONL files into `dir`.
+pub fn write_mart_jsonl(dir: str, mart: DimensionalMart) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir)?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "dim_geography.jsonl"), encode_jsonl_geo(mart.dim_geography))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "dim_permit_class.jsonl"), encode_jsonl_pc(mart.dim_permit_class))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "dim_contractor.jsonl"), encode_jsonl_contractor(mart.dim_contractor))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "dim_property.jsonl"), encode_jsonl_property(mart.dim_property))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "dim_status.jsonl"), encode_jsonl_status(mart.dim_status))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "fct_permits.jsonl"), encode_jsonl_fct(mart.fct_permits))?
+    std.sys.Fs.write_atomic(join_mart_path(dir, "leads_open_projects.jsonl"), encode_jsonl_leads(mart.leads_open_projects))?
+}

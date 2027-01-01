@@ -51,7 +51,8 @@ priv fn tab_index(t: Tab) -> u64 {
     match t {
         .Communities => 0,
         .PermitClasses => 1,
-        .Quarantine => 2,
+        .OpenLeads => 2,
+        .Quarantine => 3,
     }
 }
 
@@ -59,7 +60,31 @@ priv fn tab_from_index(i: u64) -> Tab {
     match i {
         0 => .Communities,
         1 => .PermitClasses,
+        2 => .OpenLeads,
         _ => .Quarantine,
+    }
+}
+
+priv fn lead_filter_index(f: LeadFilter) -> u64 {
+    match f {
+        .All => 0,
+        .NoContractor => 1,
+    }
+}
+
+priv fn lead_filter_from_index(i: u64) -> LeadFilter {
+    if i == 1 { .NoContractor } else { .All }
+}
+
+priv fn lead_sort_label(base: str, col: LeadSortColumn, active_col: LeadSortColumn, dir: SortDirection) -> str {
+    if col == active_col {
+        let dir_text = match dir {
+            .Desc => "desc",
+            .Asc => "asc",
+        }
+        "$base ($dir_text)"
+    } else {
+        base.clone()
     }
 }
 
@@ -125,15 +150,23 @@ priv fn draw_civic_tabs(
     is_compact: bool,
     p: Palette,
 ) {
-    let labels = match lang {
-        .En => ["Communities", "Permit Classes", "Quarantine"],
-        .Pt => ["Comunidades", "Classes de Alvará", "Quarentena"],
+    let labels = if is_compact {
+        match lang {
+            .En => ["Communities", "Classes", "Leads", "Quarantine"],
+            .Pt => ["Comunidades", "Classes", "Obras", "Quarentena"],
+        }
+    } else {
+        match lang {
+            .En => ["Communities", "Permit Classes", "Open Leads", "Quarantine"],
+            .Pt => ["Comunidades", "Classes de Alvará", "Obras em Aberto", "Quarentena"],
+        }
     }
     let rule_st = v.style(ui.Style { bg: .Some(p.border) })
-    let pad_x: f32 = if is_compact { 12.0 } else { 18.0 }
-    let font_pt: f32 = if is_compact { 12.0 } else { 13.0 }
+    let pad_x: f32 = if is_compact { 8.0 } else { 16.0 }
+    let gap_x: f32 = if is_compact { 2.0 } else { 4.0 }
+    let font_pt: f32 = if is_compact { 11.5 } else { 13.0 }
     v.col("main-tabs", ui.Box { w: .Fill, h: .Hug }) { mut v =>
-        v.row("items", ui.Box { w: .Fill, h: .Hug, gap: 4.0, align: .End }) { mut v =>
+        v.row("items", ui.Box { w: .Fill, h: .Hug, gap: gap_x, align: .End }) { mut v =>
             for i in 0..labels.len() {
                 let selected = i == active_ix
                 let ink = if selected { p.accent } else { p.ink_muted }
@@ -543,6 +576,73 @@ priv fn draw_detail_row(mut v: ui.View<Msg>, key: str, label: str, value: str, v
     }
 }
 
+priv fn draw_detail_text_field(mut v: ui.View<Msg>, key: str, label: str, value: str, p: Palette) {
+    let lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(11.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let val_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_primary),
+    })
+    v.col(key, ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+        v.text_box("k", label, .Fill, .Hug, lbl_st)
+        v.text_box("v", value, .Fill, .Hug, val_st)
+    }
+}
+
+priv fn draw_lead_detail_fields(
+    mut v: ui.View<Msg>,
+    lang: Lang,
+    l: OpenLead,
+    val_w: f32,
+    p: Palette,
+) {
+    let sub_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_muted),
+    })
+    let body_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_secondary),
+    })
+    let unassigned = tr(lang, "Owner-builder / Unassigned", "Sem empreiteiro / Próprio")
+    let contractor_txt = l.contractor_name ?? unassigned
+    let units_txt = match l.housing_units {
+        .Some(u) => format_u64_grouped(u),
+        .None => "n/a",
+    }
+    let comm_txt = match l.community_code {
+        .Some(cc) => "${l.community_name} ($cc)",
+        .None => l.community_name.clone(),
+    }
+    draw_detail_row(mut v, "ld-cost", tr(lang, "Est. cost", "Valor est."), format_cad_exact(l.est_project_cost_cents), val_w, p)
+    draw_detail_row(mut v, "ld-date", tr(lang, "Applied", "Solicitado"), l.applied_date, val_w, p)
+    draw_detail_text_field(mut v, "ld-status", tr(lang, "Status", "Status"), l.status_current, p)
+    draw_detail_text_field(mut v, "ld-comm", tr(lang, "Community", "Comunidade"), comm_txt, p)
+    draw_detail_text_field(mut v, "ld-class", tr(lang, "Class", "Classe"), l.permit_class, p)
+    draw_detail_text_field(mut v, "ld-work", tr(lang, "Work group", "Tipo de obra"), l.work_class_group ?? "n/a", p)
+    draw_detail_text_field(mut v, "ld-contr", tr(lang, "Contractor", "Empreiteiro"), contractor_txt, p)
+    draw_detail_text_field(mut v, "ld-addr", tr(lang, "Address", "Endereço"), l.original_address ?? "n/a", p)
+    draw_detail_row(mut v, "ld-units", tr(lang, "Units", "Unidades"), units_txt, val_w, p)
+    draw_detail_row(mut v, "ld-sqft", tr(lang, "Area", "Área"), format_opt_sqft(l.total_sqft_x100), val_w, p)
+    if l.description is .Some(desc) {
+        ui.kit.divider_h(mut v, "ld-div1", .Light)
+        v.text_box("ld-desc-hdr", tr(lang, "Description", "Descrição"), .Fill, .Hug, sub_st)
+        v.text_box("ld-desc", desc, .Fill, .Hug, body_st)
+    }
+    if !l.soft_flags.is_empty() {
+        ui.kit.divider_h(mut v, "ld-div2", .Light)
+        v.text_box("ld-flags-hdr", tr(lang, "Soft flags", "Sinais de qualidade"), .Fill, .Hug, sub_st)
+        let joined = ""
+        for i in 0..l.soft_flags.len() {
+            if i > 0 { joined.push(", ") }
+            joined.push(l.soft_flags[i])
+        }
+        v.text_box("ld-flags", joined, .Fill, .Hug, body_st)
+    }
+}
+
 priv fn draw_detail_panel(
     mut v: ui.View<Msg>,
     lang: Lang,
@@ -745,6 +845,79 @@ priv fn draw_groups_table(
     }
 }
 
+priv fn draw_soft_quality_row(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    count: u64,
+    total_valid: u64,
+    p: Palette,
+) {
+    let lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_secondary),
+    })
+    let num_st = v.style(ui.Style {
+        font: ui.Font.aligned(12.0, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_primary),
+    })
+    let pct_st = v.style(ui.Style {
+        font: ui.Font.aligned(12.0, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_muted),
+    })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, gap: 8.0 }) { mut v =>
+        v.text_box("lbl", label, .Fill, .Hug, lbl_st)
+        v.text_box("cnt", format_u64_grouped(count), .Fixed { pt: 72.0 }, .Hug, num_st)
+        v.text_box("pct", format_pct_1dp(count, total_valid), .Fixed { pt: 64.0 }, .Hug, pct_st)
+    }
+}
+
+priv fn draw_soft_quality_panel(mut v: ui.View<Msg>, report: PipelineReport, s: State, p: Palette) {
+    let st = panel_style(mut v, p, 12.0)
+    let hdr_st = v.style(ui.Style {
+        font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_primary),
+    })
+    let sub_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let q = report.quality
+    let total = report.counts.valid
+    v.col("soft-quality-panel", ui.Box { w: .Fill, h: .Hug, gap: 4.0, style: st }) { mut v =>
+        v.text_box(
+            "sq-title",
+            tr(
+                s.lang,
+                "Soft Quality Indicators (Preserved in Gold)",
+                "Indicadores de Qualidade (Preservados na Gold)",
+            ),
+            .Fill,
+            .Hug,
+            hdr_st,
+        )
+        v.text_box(
+            "sq-sub",
+            tr(
+                s.lang,
+                "Non-fatal data signals measured over valid permits (% of valid).",
+                "Sinais não fatais medidos sobre alvarás válidos (% dos válidos).",
+            ),
+            .Fill,
+            .Hug,
+            sub_st,
+        )
+        ui.kit.divider_h(mut v, "sq-div", .Light)
+        draw_soft_quality_row(mut v, "sq-miss-cost", tr(s.lang, "Missing project cost", "Custo estimado ausente"), q.missing_cost_count, total, p)
+        draw_soft_quality_row(mut v, "sq-sym-cost", tr(s.lang, "Symbolic cost (CAD 0-100)", "Custo simbólico (CAD 0-100)"), q.symbolic_cost_count, total, p)
+        draw_soft_quality_row(mut v, "sq-online", tr(s.lang, "Digital intake (9999 Online)", "Triagem digital (9999 Online)"), q.digital_intake_9999_online_count, total, p)
+        draw_soft_quality_row(mut v, "sq-unspec", tr(s.lang, "Unspecified class (9999 - Unspecified)", "Classe não especificada (9999 - Unspecified)"), q.unspecified_class_count, total, p)
+        draw_soft_quality_row(mut v, "sq-miss-contr", tr(s.lang, "Missing contractor", "Empreiteiro ausente"), q.missing_contractor_count, total, p)
+        draw_soft_quality_row(mut v, "sq-miss-sqft", tr(s.lang, "Missing floor area (sq ft)", "Área ausente (sq ft)"), q.missing_sqft_count, total, p)
+        draw_soft_quality_row(mut v, "sq-miss-desc", tr(s.lang, "Missing description", "Descrição ausente"), q.missing_description_count, total, p)
+    }
+}
+
 priv fn draw_quarantine_view(
     mut v: ui.View<Msg>,
     report: PipelineReport,
@@ -753,30 +926,14 @@ priv fn draw_quarantine_view(
     is_compact: bool,
     p: Palette,
 ) {
-    if report.quarantine.total == 0 {
-        let st = panel_style(mut v, p, 16.0)
-        v.col("quarantine-empty-panel", ui.Box { w: .Fill, h: .Fixed { pt: 260.0 }, style: st }) { mut v =>
-            ui.kit.empty_state(
-                mut v,
-                "quarantine-empty",
-                "",
-                tr(s.lang, "No quarantined records", "Nenhum registro em quarentena"),
-                tr(
-                    s.lang,
-                    "All records in this report passed quality rules.",
-                    "Todos os registros deste relatório atenderam às regras de qualidade.",
-                ),
-                "",
-                .Light,
-                .None,
-            )
-        }
-        return
-    }
     let summary_st = panel_style(mut v, p, 12.0)
     let hdr_st = v.style(ui.Style {
         font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
         color: .Some(p.ink_primary),
+    })
+    let ok_st = v.style(ui.Style {
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+        color: .Some(p.status_ok),
     })
     let reason_st = v.style(ui.Style {
         font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
@@ -786,15 +943,28 @@ priv fn draw_quarantine_view(
         font: ui.Font.sized(12.0, ui.FACE_TABULAR_MONO),
         color: .Some(p.ink_primary),
     })
+    let hard_title = match s.lang {
+        .En => "Hard Quarantine (Rejected — ${format_u64_grouped(report.quarantine.total)} records)",
+        .Pt => "Quarentena Dura (Rejeitados — ${format_u64_grouped(report.quarantine.total)} registros)",
+    }
     let wrap_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
     v.col("quarantine-wrap", ui.Box { w: .Fill, h: wrap_h, gap: 10.0 }) { mut v =>
-        let q_title = match s.lang {
-            .En => "Quarantine reasons (${format_u64_grouped(report.quarantine.total)} records)",
-            .Pt => "Motivos de quarentena (${format_u64_grouped(report.quarantine.total)} registros)",
-        }
+        draw_soft_quality_panel(mut v, report, s, p)
         v.col("quarantine-summary", ui.Box { w: .Fill, h: .Hug, gap: 6.0, style: summary_st }) { mut v =>
-            v.text_box("q-sum-title", q_title, .Fill, .Hug, hdr_st)
-            if is_compact {
+            v.text_box("q-sum-title", hard_title, .Fill, .Hug, hdr_st)
+            if report.quarantine.total == 0 {
+                v.text_box(
+                    "q-zero-msg",
+                    tr(
+                        s.lang,
+                        "0 rejected records. Every fetched permit satisfied all hard schema and domain rules.",
+                        "0 registros rejeitados. Todos os alvarás atenderam às regras duras de esquema e domínio.",
+                    ),
+                    .Fill,
+                    .Hug,
+                    ok_st,
+                )
+            } else if is_compact {
                 v.col("q-reasons", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }) { mut v =>
                     for i in 0..report.quarantine.by_reason.len() {
                         let rc = report.quarantine.by_reason[i]
@@ -815,6 +985,9 @@ priv fn draw_quarantine_view(
                     }
                 }
             }
+        }
+        if report.quarantine.total == 0 {
+            return
         }
         let table_st = panel_style(mut v, p, 0.0)
         let tbl_hdr_st = v.style(ui.Style {
@@ -910,6 +1083,333 @@ priv fn draw_quarantine_view(
     }
 }
 
+priv fn draw_lead_filter_segments(mut v: ui.View<Msg>, lang: Lang, filter: LeadFilter, is_compact: bool, p: Palette) {
+    let labels = match lang {
+        .En => ["All", "No Contractor"],
+        .Pt => ["Todos", "Sem Empreiteiro"],
+    }
+    let active_ix = lead_filter_index(filter)
+    let shell_w: f32 = if is_compact { 228.0 } else { 244.0 }
+    let shell_st = v.style(ui.Style {
+        bg: .Some(p.surface_subtle),
+        border: .Some(p.border),
+        border_w: 1.0,
+        radius: 6.0,
+        corners: .Rounded,
+        pad: ui.Insets.all(2.0),
+    })
+    v.row("lead-filter", ui.Box { w: .Fixed { pt: shell_w }, h: .Fixed { pt: 30.0 }, gap: 2.0, align: .Center, style: shell_st }) { mut v =>
+        for i in 0..labels.len() {
+            let selected = i == active_ix
+            let bg = if selected { p.accent } else { ui.Color.clear() }
+            let hover_bg = if selected { p.accent_hover } else { p.surface }
+            let pressed_bg = if selected { p.accent_pressed } else { p.selected_bg }
+            let fg = if selected { p.white } else { p.ink_secondary }
+            let face = if selected { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+            let btn_st = v.style(ui.Style {
+                bg: .Some(bg),
+                hover_bg: .Some(hover_bg),
+                pressed_bg: .Some(pressed_bg),
+                radius: 4.0,
+                corners: .Rounded,
+                pad: ui.Insets.xy(6.0, 4.0),
+                font: ui.Font.aligned(12.0, face, .Center),
+                color: .Some(fg),
+            })
+            v.col_ix(i, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.button_box("lf", labels[i], .Fill, .Fill, btn_st, Msg.SetLeadFilter(lead_filter_from_index(i)))
+                v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            }
+        }
+    }
+}
+
+priv fn draw_lead_sort_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    base: str,
+    col: LeadSortColumn,
+    width: f32,
+    s: State,
+    is_compact: bool,
+    p: Palette,
+) {
+    let active = s.lead_sort_column == col
+    let label = lead_sort_label(base, col, s.lead_sort_column, s.lead_sort_direction)
+    let bg = if active { p.accent } else { ui.Color.clear() }
+    let hover_bg = if active { p.accent_hover } else { p.surface }
+    let pressed_bg = if active { p.accent_pressed } else { p.selected_bg }
+    let fg = if active { p.white } else { p.ink_secondary }
+    let pad_x: f32 = if is_compact { 4.0 } else { 6.0 }
+    let font_pt: f32 = if is_compact { 11.5 } else { 12.0 }
+    let st = v.style(ui.Style {
+        bg: .Some(bg),
+        hover_bg: .Some(hover_bg),
+        pressed_bg: .Some(pressed_bg),
+        radius: 5.0,
+        corners: .Rounded,
+        pad: ui.Insets.xy(pad_x, 4.0),
+        font: ui.Font.aligned(font_pt, ui.FACE_SEMIBOLD, .Right),
+        color: .Some(fg),
+    })
+    v.col("wrap-$key", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 28.0 } }) { mut v =>
+        v.button_box(key, label, .Fill, .Fill, st, Msg.ToggleLeadSort(col))
+        v.describe(if active { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+    }
+}
+
+priv fn draw_leads_summary_strip(mut v: ui.View<Msg>, report: PipelineReport, s: State, is_compact: bool, p: Palette) {
+    let st = panel_style(mut v, p, 10.0)
+    let l = report.leads
+    let note_st = v.style(ui.Style {
+        font: ui.Font.sized(11.5, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let shown_text = "${format_u64_grouped(l.items.len())} / ${format_u64_grouped(l.total_matching)}"
+    let note_text = match s.lang {
+        .En => "Top ${format_u64_grouped(l.items.len())} by value embedded in report.json (100% exported to leads_open_projects.jsonl).",
+        .Pt => "Top ${format_u64_grouped(l.items.len())} por valor no report.json (100% disponível em leads_open_projects.jsonl).",
+    }
+    v.col("leads-summary-panel", ui.Box { w: .Fill, h: .Hug, gap: 8.0, style: st }) { mut v =>
+        if is_compact {
+            v.row("ls-row-1", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "l-cnt", tr(s.lang, "Open leads", "Leads abertos"), format_u64_grouped(l.total_matching), p.ink_primary, 16.0, p)
+                ui.kit.divider_v(mut v, "ld1", .Light)
+                draw_kpi_cell(mut v, "l-val", tr(s.lang, "Pipeline value", "Valor em aberto"), format_cad_compact(l.total_value_cents), p.ink_primary, 16.0, p)
+            }
+            ui.kit.divider_h(mut v, "lh1", .Light)
+            v.row("ls-row-2", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "l-nc", tr(s.lang, "No contractor", "Sem empreiteiro"), format_u64_grouped(l.without_contractor_count), p.accent, 16.0, p)
+                ui.kit.divider_v(mut v, "ld2", .Light)
+                draw_kpi_cell(mut v, "l-cap", tr(s.lang, "Shown", "Exibidos"), shown_text, p.ink_primary, 16.0, p)
+            }
+            let note_l1 = match s.lang {
+                .En => "Top ${format_u64_grouped(l.items.len())} by value in report.json",
+                .Pt => "Top ${format_u64_grouped(l.items.len())} por valor no report.json",
+            }
+            let note_l2 = match s.lang {
+                .En => "100% in leads_open_projects.jsonl",
+                .Pt => "100% em leads_open_projects.jsonl",
+            }
+            v.col("l-note-stack", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+                v.text_box("l-note-1", note_l1, .Fill, .Hug, note_st)
+                v.text_box("l-note-2", note_l2, .Fill, .Hug, note_st)
+            }
+            draw_lead_filter_segments(mut v, s.lang, s.lead_filter, true, p)
+        } else {
+            v.row("ls-row", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+                draw_kpi_cell(mut v, "l-cnt", tr(s.lang, "Open leads", "Leads abertos"), format_u64_grouped(l.total_matching), p.ink_primary, 17.0, p)
+                ui.kit.divider_v(mut v, "ld1", .Light)
+                draw_kpi_cell(mut v, "l-val", tr(s.lang, "Pipeline value", "Valor em aberto"), format_cad_compact(l.total_value_cents), p.ink_primary, 17.0, p)
+                ui.kit.divider_v(mut v, "ld2", .Light)
+                draw_kpi_cell(mut v, "l-nc", tr(s.lang, "No contractor", "Sem empreiteiro"), format_u64_grouped(l.without_contractor_count), p.accent, 17.0, p)
+                ui.kit.divider_v(mut v, "ld3", .Light)
+                draw_kpi_cell(mut v, "l-cap", tr(s.lang, "Shown", "Exibidos"), shown_text, p.ink_primary, 17.0, p)
+            }
+            v.row("ls-bar", ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
+                v.text_box("l-note", note_text, .Fill, .Hug, note_st)
+                draw_lead_filter_segments(mut v, s.lang, s.lead_filter, false, p)
+            }
+        }
+    }
+}
+
+priv fn draw_lead_detail_panel(
+    mut v: ui.View<Msg>,
+    lang: Lang,
+    detail: Option<OpenLead>,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    let st = panel_style(mut v, p, 14.0)
+    let title_st = v.style(ui.Style {
+        font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_primary),
+    })
+    let sub_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_muted),
+    })
+    let panel_w: ui.Sizing = if is_wide { .Fixed { pt: 384.0 } } else { .Fill }
+    let panel_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+    let val_w: f32 = if is_compact { 190.0 } else { 216.0 }
+
+    v.col("lead-detail-panel", ui.Box { w: panel_w, h: panel_h, gap: 6.0, style: st }) { mut v =>
+        match detail {
+            .None => {
+                v.text_box("ld-empty-t", tr(lang, "Lead details", "Detalhes da obra"), .Fill, .Hug, title_st)
+                v.text_box(
+                    "ld-empty-m",
+                    tr(
+                        lang,
+                        "Select a lead row to inspect address, contractor, scope, and quality flags.",
+                        "Selecione uma linha para inspecionar endereço, empreiteiro, escopo e sinais de qualidade.",
+                    ),
+                    .Fill,
+                    .Hug,
+                    sub_st,
+                )
+            },
+            .Some(l) => {
+                v.text_box("ld-id", l.permit_num, .Fill, .Hug, title_st)
+                if is_wide {
+                    v.scroll("lead-detail-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                        v.col("lead-detail-body", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                            draw_lead_detail_fields(mut v, lang, l, val_w, p)
+                        }
+                    }
+                } else {
+                    draw_lead_detail_fields(mut v, lang, l, val_w, p)
+                }
+            },
+        }
+    }
+}
+
+priv fn draw_lead_rows(
+    mut v: ui.View<Msg>,
+    leads: [OpenLead],
+    selected: Option<str>,
+    date_w: f32,
+    cost_w: f32,
+    is_compact: bool,
+    p: Palette,
+) {
+    let row_pad_x: f32 = if is_compact { 6.0 } else { 10.0 }
+    let row_gap: f32 = if is_compact { 4.0 } else { 8.0 }
+    let id_st = v.style(ui.Style {
+        font: ui.Font.sized(if is_compact { 11.5 } else { 12.0 }, ui.FACE_TABULAR_MONO),
+        color: .Some(p.ink_primary),
+    })
+    let sub_st = v.style(ui.Style {
+        font: ui.Font.sized(11.5, ui.FACE_MEDIUM),
+        color: .Some(p.ink_muted),
+    })
+    let num_st = v.style(ui.Style {
+        font: ui.Font.aligned(if is_compact { 11.5 } else { 12.0 }, ui.FACE_TABULAR_MONO, .Right),
+        color: .Some(p.ink_primary),
+    })
+    v.col("lead-rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        for i in 0..leads.len() {
+            let l = leads[i]
+            let is_sel = match selected {
+                .Some(id) => id == l.permit_num,
+                .None => false,
+            }
+            let row_bg = if is_sel { p.selected_bg } else { p.surface }
+            let row_st = v.style(ui.Style {
+                bg: .Some(row_bg),
+                hover_bg: .Some(p.surface_subtle),
+                pad: ui.Insets.xy(row_pad_x, 6.0),
+            })
+            let cost_text = if is_compact {
+                format_cad_compact(l.est_project_cost_cents)
+            } else {
+                format_cad_exact(l.est_project_cost_cents)
+            }
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, align: .Center, gap: row_gap, style: row_st }) { mut v =>
+                v.on_click(Msg.SelectLead(l.permit_num.clone()))
+                v.col("main", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+                    v.text_box("id", l.permit_num, .Fill, .Hug, id_st)
+                    v.text_box("comm", l.community_name, .Fill, .Hug, sub_st)
+                }
+                if !is_compact {
+                    v.text_box("date", l.applied_date, .Fixed { pt: date_w }, .Hug, num_st)
+                }
+                v.text_box("cost", cost_text, .Fixed { pt: cost_w }, .Hug, num_st)
+            }
+            ui.kit.divider_h(mut v, "lsep-$i", .Light)
+        }
+    }
+}
+
+priv fn draw_leads_table(
+    mut v: ui.View<Msg>,
+    leads: [OpenLead],
+    s: State,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    let row_pad_x: f32 = if is_compact { 6.0 } else { 10.0 }
+    let row_gap: f32 = if is_compact { 4.0 } else { 8.0 }
+    let st = panel_style(mut v, p, 0.0)
+    let hdr_st = v.style(ui.Style {
+        bg: .Some(p.surface_subtle),
+        pad: ui.Insets.xy(row_pad_x, 5.0),
+    })
+    let hdr_lbl_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD),
+        color: .Some(p.ink_secondary),
+    })
+    let date_w: f32 = 128.0
+    let cost_w: f32 = if is_compact { 112.0 } else { 196.0 }
+    let panel_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+
+    v.col("leads-table-panel", ui.Box { w: .Fill, h: panel_h, style: st }) { mut v =>
+        v.row("leads-head", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, align: .Center, gap: row_gap, style: hdr_st }) { mut v =>
+            v.text_box("col-lead", tr(s.lang, "Permit / Community", "Alvará / Comunidade"), .Fill, .Hug, hdr_lbl_st)
+            if !is_compact {
+                draw_lead_sort_button(mut v, "lsort-date", tr(s.lang, "Applied", "Data"), .AppliedDate, date_w, s, false, p)
+            }
+            let val_base = if is_compact { "CAD" } else { tr(s.lang, "Value CAD", "Valor CAD") }
+            draw_lead_sort_button(mut v, "lsort-val", val_base, .Value, cost_w, s, is_compact, p)
+        }
+        if leads.is_empty() {
+            v.col("leads-empty-wrap", ui.Box { w: .Fill, h: .Fixed { pt: 180.0 } }) { mut v =>
+                ui.kit.empty_state(
+                    mut v,
+                    "no-leads-match",
+                    "",
+                    tr(s.lang, "No matching leads", "Nenhuma obra encontrada"),
+                    tr(
+                        s.lang,
+                        "No open project matches the active filter and search term.",
+                        "Nenhuma obra em aberto corresponde ao filtro e busca informados.",
+                    ),
+                    tr(s.lang, "Reset filter", "Limpar filtro"),
+                    .Light,
+                    .Some(Msg.ClearSearch),
+                )
+            }
+        } else if is_wide {
+            v.scroll("leads-table-scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                draw_lead_rows(mut v, leads, s.selected_lead, date_w, cost_w, false, p)
+            }
+        } else {
+            draw_lead_rows(mut v, leads, s.selected_lead, date_w, cost_w, is_compact, p)
+        }
+    }
+}
+
+priv fn draw_leads_view(
+    mut v: ui.View<Msg>,
+    report: PipelineReport,
+    s: State,
+    is_wide: bool,
+    is_compact: bool,
+    p: Palette,
+) {
+    let wrap_h: ui.Sizing = if is_wide { .Fill } else { .Hug }
+    let leads = visible_leads(s)
+    let detail = selected_lead_detail(s)
+    v.col("leads-wrap", ui.Box { w: .Fill, h: wrap_h, gap: 10.0 }) { mut v =>
+        draw_leads_summary_strip(mut v, report, s, is_compact, p)
+        if is_wide {
+            v.row("leads-split", ui.Box { w: .Fill, h: .Fill, gap: 12.0, align: .Start }) { mut v =>
+                draw_leads_table(mut v, leads, s, true, false, p)
+                draw_lead_detail_panel(mut v, s.lang, detail, true, false, p)
+            }
+        } else {
+            v.col("leads-stack", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+                draw_lead_detail_panel(mut v, s.lang, detail, false, is_compact, p)
+                draw_leads_table(mut v, leads, s, false, is_compact, p)
+            }
+        }
+    }
+}
+
 priv fn draw_body_content(
     mut v: ui.View<Msg>,
     s: State,
@@ -957,6 +1457,7 @@ priv fn draw_body_content(
                 draw_civic_tabs(mut v, s.lang, tab_index(s.active_tab), is_compact, p)
                 match s.active_tab {
                     .Quarantine => draw_quarantine_view(mut v, report, s, is_wide, is_compact, p),
+                    .OpenLeads => draw_leads_view(mut v, report, s, is_wide, is_compact, p),
                     .Communities | .PermitClasses => {
                         let groups = visible_groups(s)
                         let detail = selected_group_detail(s)

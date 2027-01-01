@@ -1,12 +1,15 @@
 namespace calgary_dashboard
 
-pub const EXPECTED_SCHEMA_VERSION: u64 = 1
+pub const MIN_SCHEMA_VERSION: u64 = 1
+pub const MAX_SCHEMA_VERSION: u64 = 2
 pub const MAX_REPORT_JSON_BYTES: u64 = 16_777_216
 pub const REPORT_ERROR_PREVIEW_MAX_BYTES: u64 = 180
 pub const MAX_LEAD_TIME_DAYS: f64 = 1_000_000.0
 pub const MAX_GROUPS_PER_DIMENSION: u64 = 5_000
 pub const MAX_STATUSES_PER_GROUP: u64 = 500
 pub const MAX_QUARANTINE_RECORDS: u64 = 10_000
+pub const MAX_OPEN_LEADS: u64 = 1_000
+pub const MAX_SOFT_FLAGS_PER_LEAD: u64 = 16
 
 @derive(Eq, Show, std.Json)
 pub struct ReportMeta {
@@ -83,12 +86,53 @@ pub struct QuarantineSummary {
     pub records: Vec<QuarantineEntry>,
 }
 
+@derive(Copy, Eq, Show, std.Json)
+pub struct SoftQualitySummary {
+    pub missing_cost_count: u64 = 0,
+    pub symbolic_cost_count: u64 = 0,
+    pub digital_intake_9999_online_count: u64 = 0,
+    pub unspecified_class_count: u64 = 0,
+    pub missing_contractor_count: u64 = 0,
+    pub missing_sqft_count: u64 = 0,
+    pub missing_description_count: u64 = 0,
+}
+
+@derive(Eq, Show, std.Json)
+pub struct OpenLead {
+    pub permit_num: str,
+    pub applied_date: str,
+    pub status_current: str,
+    pub community_code: Option<str> = .None,
+    pub community_name: str,
+    pub permit_class: str,
+    pub work_class_group: Option<str> = .None,
+    pub contractor_name: Option<str> = .None,
+    pub original_address: Option<str> = .None,
+    pub description: Option<str> = .None,
+    pub est_project_cost_cents: i64,
+    pub housing_units: Option<u64> = .None,
+    pub total_sqft_x100: Option<i64> = .None,
+    pub soft_flags: Vec<str> = [],
+}
+
+@derive(Eq, Show, std.Json)
+pub struct OpenLeadsSummary {
+    pub min_cost_cents: i64 = 0,
+    pub total_matching: u64 = 0,
+    pub total_value_cents: i64 = 0,
+    pub without_contractor_count: u64 = 0,
+    pub cap: u64 = 0,
+    pub items: Vec<OpenLead> = [],
+}
+
 @derive(Eq, Show, std.Json)
 pub struct PipelineReport {
     pub meta: ReportMeta,
     pub counts: PipelineCounts,
     pub gold: GoldSummary,
     pub quarantine: QuarantineSummary,
+    pub quality: SoftQualitySummary = SoftQualitySummary {},
+    pub leads: OpenLeadsSummary = OpenLeadsSummary {},
 }
 
 @derive(Eq, Show)
@@ -220,6 +264,42 @@ priv fn sanitize_group(g: GroupAggregate) -> GroupAggregate {
     }
 }
 
+priv fn sanitize_opt_str(opt: Option<str>) -> Option<str> {
+    match opt {
+        .Some(s) => {
+            let clean = sanitize_text(s)
+            if clean.is_empty() { .None } else { .Some(clean) }
+        },
+        .None => .None,
+    }
+}
+
+priv fn sanitize_lead(l: OpenLead) -> OpenLead {
+    let flags: Vec<str> = Vec.with_capacity<str>(l.soft_flags.len())
+    for f in l.soft_flags {
+        let clean = sanitize_text(f)
+        if !clean.is_empty() {
+            flags.push(clean)
+        }
+    }
+    OpenLead {
+        permit_num: sanitize_text(l.permit_num),
+        applied_date: sanitize_text(l.applied_date),
+        status_current: sanitize_text(l.status_current),
+        community_code: sanitize_opt_str(l.community_code),
+        community_name: sanitize_text(l.community_name),
+        permit_class: sanitize_text(l.permit_class),
+        work_class_group: sanitize_opt_str(l.work_class_group),
+        contractor_name: sanitize_opt_str(l.contractor_name),
+        original_address: sanitize_opt_str(l.original_address),
+        description: sanitize_opt_str(l.description),
+        est_project_cost_cents: l.est_project_cost_cents,
+        housing_units: l.housing_units,
+        total_sqft_x100: l.total_sqft_x100,
+        soft_flags: flags,
+    }
+}
+
 priv fn sanitize_report(r: PipelineReport) -> PipelineReport {
     let since_opt: Option<str> = match r.meta.since {
         .Some(s) => {
@@ -278,10 +358,22 @@ priv fn sanitize_report(r: PipelineReport) -> PipelineReport {
         by_reason,
         records,
     }
-    PipelineReport { meta, counts: r.counts, gold, quarantine }
+    let lead_items: Vec<OpenLead> = Vec.with_capacity<OpenLead>(r.leads.items.len())
+    for item in r.leads.items {
+        lead_items.push(sanitize_lead(item))
+    }
+    let leads = OpenLeadsSummary {
+        min_cost_cents: r.leads.min_cost_cents,
+        total_matching: r.leads.total_matching,
+        total_value_cents: r.leads.total_value_cents,
+        without_contractor_count: r.leads.without_contractor_count,
+        cap: r.leads.cap,
+        items: lead_items,
+    }
+    PipelineReport { meta, counts: r.counts, gold, quarantine, quality: r.quality, leads }
 }
 
-/// Decodes, validates, and sanitizes a `PipelineReport` JSON string (enforcing schema v1 and 16 MiB cap).
+/// Decodes, validates, and sanitizes a `PipelineReport` JSON string (accepting schema v1 and v2, 16 MiB cap).
 pub fn parse_report_json(raw: str) -> PipelineReport fails { ReportError } {
     if raw.len() > MAX_REPORT_JSON_BYTES {
         fail .PayloadTooLarge { bytes: raw.len(), limit: MAX_REPORT_JSON_BYTES }
@@ -292,10 +384,35 @@ pub fn parse_report_json(raw: str) -> PipelineReport fails { ReportError } {
     let decoded = std.json.decode<PipelineReport>(raw) catch {
         err => fail .InvalidJson { detail: truncate_error_preview(err.format()) },
     }
-    if decoded.meta.schema_version != EXPECTED_SCHEMA_VERSION {
+    if decoded.meta.schema_version < MIN_SCHEMA_VERSION || decoded.meta.schema_version > MAX_SCHEMA_VERSION {
         fail .UnsupportedSchemaVersion {
             found: decoded.meta.schema_version,
-            expected: EXPECTED_SCHEMA_VERSION,
+            expected: MAX_SCHEMA_VERSION,
+        }
+    }
+    if decoded.leads.items.len() > MAX_OPEN_LEADS {
+        fail .CardinalityLimitExceeded {
+            field: "leads.items",
+            count: decoded.leads.items.len(),
+            limit: MAX_OPEN_LEADS,
+        }
+    }
+    if decoded.leads.min_cost_cents < 0 || decoded.leads.total_value_cents < 0 {
+        fail .InvalidMetric { detail: "leads: negative cost total or threshold" }
+    }
+    for lead in decoded.leads.items {
+        if lead.est_project_cost_cents < 0 {
+            fail .InvalidMetric { detail: "leads.items: negative est_project_cost_cents" }
+        }
+        if lead.total_sqft_x100 is .Some(sq) && sq < 0 {
+            fail .InvalidMetric { detail: "leads.items: negative total_sqft_x100" }
+        }
+        if lead.soft_flags.len() > MAX_SOFT_FLAGS_PER_LEAD {
+            fail .CardinalityLimitExceeded {
+                field: "leads.items.soft_flags",
+                count: lead.soft_flags.len(),
+                limit: MAX_SOFT_FLAGS_PER_LEAD,
+            }
         }
     }
     if decoded.gold.by_community.len() > MAX_GROUPS_PER_DIMENSION {

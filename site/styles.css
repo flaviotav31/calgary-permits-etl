@@ -365,6 +365,55 @@ code {
   height: auto;
 }
 
+.schema-svg {
+  display: block;
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+
+.gov-note {
+  margin-top: 22px;
+  padding: 20px 22px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.gov-note h3 {
+  color: var(--ink-primary);
+  margin-bottom: 8px;
+}
+
+.gov-note p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+  max-width: 80ch;
+}
+
+.gov-note ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+}
+
+.gov-note li + li {
+  margin-top: 6px;
+}
+
+.gov-note strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.dp-name {
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
 .packages-row {
   margin-top: 20px;
   display: grid;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Calgary Building Permits ETL — 100% Blood + WebAssembly</title>
-  <meta name="description" content="Case study of a data engineering pipeline (Bronze, Silver, Gold) and zero-import WebAssembly dashboard written in pure Blood v0.0.28 over City of Calgary open data.">
+  <meta name="description" content="Case study of a dimensional data engineering pipeline (Bronze, Silver, Gold, Star Schema JSONL), data products, and zero-import WebAssembly dashboard written in pure Blood v0.0.28.">
   <link rel="stylesheet" href="./styles.css">
   <script src="./i18n.js" defer></script>
 </head>
@@ -14,9 +14,10 @@
       <a href="#top" class="brand">calgary-permits-etl</a>
       <nav class="top-nav" aria-label="Primary navigation" data-i18n-aria-label="nav.aria">
         <a href="#preview" data-i18n="nav.preview">Preview</a>
-        <a href="#architecture" data-i18n="nav.architecture">Architecture</a>
+        <a href="#star-schema" data-i18n="nav.schema">Star Schema</a>
+        <a href="#insights" data-i18n="nav.insights">Data Insights</a>
         <a href="#decisions" data-i18n="nav.decisions">ADRs</a>
-        <a href="#findings" data-i18n="nav.findings">Findings</a>
+        <a href="#runtime" data-i18n="nav.runtime">Runtime</a>
         <a href="#quality" data-i18n="nav.quality">Security</a>
         <a href="./app/?lang=en" class="nav-cta" data-app-link data-i18n="nav.dashboard">Wasm Dashboard</a>
         <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="lang.aria">
@@ -32,7 +33,7 @@
       <div class="container">
         <h1 data-i18n="hero.title">Calgary Building Permits ETL &mdash; 100% Blood + WebAssembly</h1>
         <p class="hero-subtitle">
-          <span data-i18n="hero.sub1">A hands-on data engineering experiment in a pre-alpha systems language (</span><code>anomalyco/blood v0.0.28</code><span data-i18n="hero.sub2">): paginated ingestion from Calgary's open building permits API, strict validation and quarantine without silent coercion, columnar aggregation with </span><code>@derive(std.SoA)</code><span data-i18n="hero.sub3">, and an interactive dashboard compiled to zero-import WebAssembly with zero JavaScript frameworks.</span>
+          <span data-i18n="hero.sub1">An end-to-end data engineering project built in pure </span><code>anomalyco/blood v0.0.28</code><span data-i18n="hero.sub2">: paginated SODA2 ingestion, hard quarantine separated from soft quality signals, a deterministic 7-table Star Schema JSONL mart, curated open-project leads, and a bilingual zero-import WebAssembly dashboard.</span>
         </p>
 
         <div class="hero-actions">
@@ -47,19 +48,19 @@
           </li>
           <li>
             <span class="metric-label" data-i18n="m2.label">Automated tests</span>
-            <span class="metric-value metric-ok" data-i18n="m2.value">67/67 tests</span>
+            <span class="metric-value metric-ok" data-i18n="m2.value">80/80 tests</span>
           </li>
           <li>
             <span class="metric-label" data-i18n="m3.label">Wasm bundle</span>
-            <span class="metric-value" data-i18n="m3.value">807 KB / 0 imports</span>
+            <span class="metric-value" data-i18n="m3.value">871 KB / 0 imports</span>
           </li>
           <li>
             <span class="metric-label" data-i18n="m4.label">Static analysis</span>
             <span class="metric-value metric-ok">0 lint</span>
           </li>
           <li>
-            <span class="metric-label" data-i18n="m5.label">Live sample</span>
-            <span class="metric-value" data-i18n="m5.value">1,500 permits</span>
+            <span class="metric-label" data-i18n="m5.label">Live sample (v2)</span>
+            <span class="metric-value" data-i18n="m5.value">1,500 permits &middot; 1,034 leads</span>
           </li>
         </ul>
       </div>
@@ -69,7 +70,7 @@
       <div class="container">
         <h2 data-i18n="preview.title">Dashboard Preview</h2>
         <p class="section-lead">
-          <span data-i18n="preview.lead1">Real captures of the </span><code>pkg/ui</code><span data-i18n="preview.lead2"> dashboard running as WebAssembly in the browser over Calgary's live report (</span><code>schema_version: 1</code><span data-i18n="preview.lead3">, 236 communities, 65 permit classes, and CAD 625.5M in reported project cost).</span>
+          <span data-i18n="preview.lead1">Real v2 captures of the </span><code>pkg/ui</code><span data-i18n="preview.lead2"> dashboard running as WebAssembly in the browser (</span><code>schema_version: 2</code><span data-i18n="preview.lead3"> with Open Leads, Soft Quality Indicators, and live </span><code>EN | PT</code><span data-i18n="preview.lead4"> switching).</span>
         </p>
 
         <div class="preview-grid">
@@ -77,16 +78,16 @@
             <div class="shot-canvas">
               <img
                 src="./assets/dashboard-desktop.png"
-                alt="Desktop dashboard at 1280px showing KPI strip, full-width Top 10 horizontal bars, sortable table with exact CAD, and Mahogany detail panel"
+                alt="Desktop v2 dashboard showing schema v2 KPI strip (1,500 valid, CAD 609.8M), all 4 tabs, full-width Top 10 horizontal bars, sortable table, and Livingston detail panel"
                 data-i18n-alt="preview.desktop_alt"
-                width="1280"
-                height="860"
+                width="1024"
+                height="688"
                 loading="lazy"
               >
             </div>
             <figcaption>
               <strong data-i18n="preview.desktop_strong">Desktop (&ge; 1024px):</strong>
-              <span data-i18n="preview.desktop_body1"> horizontal KPI strip, Calgary Civic Blue (</span><code>#0369A1</code><span data-i18n="preview.desktop_body2">) tabs, full-width Top 10 Ranking, and side-by-side sortable table and detail panel with exact </span><code>CAD</code><span data-i18n="preview.desktop_body3"> amounts.</span>
+              <span data-i18n="preview.desktop_body1"> schema v2 KPI strip, all 4 Calgary Civic Blue (</span><code>#0369A1</code><span data-i18n="preview.desktop_body2">) tabs, full-width Top 10 Ranking, and side-by-side sortable table and Livingston detail panel with exact </span><code>CAD</code><span data-i18n="preview.desktop_body3"> amounts.</span>
             </figcaption>
           </figure>
 
@@ -94,7 +95,7 @@
             <div class="shot-canvas">
               <img
                 src="./assets/dashboard-mobile.png"
-                alt="Stacked mobile dashboard showing Top 10 Ranking, Moraine detail panel directly underneath, and compact table with Vol. (desc)"
+                alt="Mobile v2 dashboard at 390px showing the Open Leads tab (1,034 active projects, CAD 601.2M, 347 without contractor), All / No Contractor toggle, and unclipped BP2026-23730 detail panel"
                 data-i18n-alt="preview.mobile_alt"
                 width="390"
                 height="844"
@@ -103,102 +104,178 @@
             </div>
             <figcaption>
               <strong data-i18n="preview.mobile_strong">Mobile (&lt; 768px):</strong>
-              <span data-i18n="preview.mobile_body1"> single touch-scrollable stack with the detail panel directly below the Top 10 Ranking and compact table amounts (</span><code>CAD 14.0M</code><span data-i18n="preview.mobile_body2">).</span>
+              <span data-i18n="preview.mobile_body1"> v2 Open Leads tab (1,034 projects, </span><code>CAD 601.2M</code><span data-i18n="preview.mobile_body2">), stacked BP2026-23730 detail panel above the compact table, zero clipping.</span>
             </figcaption>
           </figure>
         </div>
       </div>
     </section>
 
-    <section id="architecture" class="section">
+    <section id="star-schema" class="section">
       <div class="container">
-        <h2 data-i18n="arch.title">Pipeline Architecture</h2>
-        <p class="section-lead" data-i18n="arch.lead">
-          Explicit layered separation across three independent Blood packages, isolating network, clock, randomness, and filesystem behind typed effects so the entire test suite runs deterministically offline.
+        <h2 data-i18n="schema.title">Dimensional Model &amp; Data Products</h2>
+        <p class="section-lead">
+          <span data-i18n="schema.lead1">Running </span><code>--export-mart out/mart</code><span data-i18n="schema.lead2"> materializes 7 deterministic JSONL files forming a Kimball Star Schema ready for DuckDB, dbt, or BI — plus the curated </span><code>leads_open_projects.jsonl</code><span data-i18n="schema.lead3"> product. Surrogate keys are assigned strictly after sorting natural keys (zero hash-order drift).</span>
         </p>
 
         <div class="diagram-panel">
           <svg
-            class="arch-svg"
-            viewBox="0 0 960 210"
+            class="schema-svg"
+            viewBox="0 0 960 330"
             role="img"
-            aria-labelledby="arch-svg-title arch-svg-desc"
+            aria-labelledby="star-svg-title star-svg-desc"
             xmlns="http://www.w3.org/2000/svg"
           >
-            <title id="arch-svg-title" data-i18n="svg.title">calgary-permits-etl data flow</title>
-            <desc id="arch-svg-desc" data-i18n="svg.desc">Open Calgary SODA2 API feeds Bronze PermitApi, Silver deduplication and quarantine, Gold std.SoA and SecureMap aggregation, atomic JSON v1 contract, and pkg/ui WebAssembly dashboard.</desc>
+            <title id="star-svg-title" data-i18n="star.title">Star Schema and parallel data product outputs</title>
+            <desc id="star-svg-desc" data-i18n="star.desc">fct_permits fact table connects to five dimensions (dim_geography, dim_permit_class, dim_contractor with Kimball sentinel sk=0, dim_property, dim_status), alongside leads_open_projects.jsonl and quarantine feeds.</desc>
 
-            <rect x="10" y="54" width="136" height="98" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
-            <text x="78" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Open Calgary</text>
-            <text x="78" y="108" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#334155">SODA2 API</text>
-            <text x="78" y="130" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#475569">c2es-76ed.json</text>
+            <!-- Connectors -->
+            <line x1="210" y1="62" x2="366" y2="128" stroke="#0369A1" stroke-width="1.8"/>
+            <line x1="210" y1="166" x2="366" y2="166" stroke="#0369A1" stroke-width="1.8"/>
+            <line x1="210" y1="270" x2="366" y2="204" stroke="#0369A1" stroke-width="1.8"/>
+            <line x1="594" y1="128" x2="736" y2="62" stroke="#0369A1" stroke-width="1.8"/>
+            <line x1="594" y1="166" x2="736" y2="166" stroke="#0369A1" stroke-width="1.8"/>
+            <line x1="594" y1="204" x2="736" y2="270" stroke="#475569" stroke-width="1.6" stroke-dasharray="5 4"/>
 
-            <line x1="146" y1="103" x2="170" y2="103" stroke="#0369A1" stroke-width="2"/>
-            <polygon points="170,98 180,103 170,108" fill="#0369A1"/>
+            <!-- Left dimensions -->
+            <rect x="16" y="20" width="194" height="82" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="113" y="46" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#0F172A">dim_geography</text>
+            <text x="113" y="67" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">PK geography_sk</text>
+            <text x="113" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569">235 rows &middot; code, name</text>
 
-            <rect x="180" y="54" width="130" height="98" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
-            <text x="245" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Bronze</text>
-            <text x="245" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#0369A1">PermitApi</text>
-            <text x="245" y="126" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="500" fill="#475569">Curl | Http | Fixture</text>
-            <text x="245" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569" data-i18n="svg.bronze_sub">SoQL pagination</text>
+            <rect x="16" y="124" width="194" height="84" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="113" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#0F172A">dim_permit_class</text>
+            <text x="113" y="170" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">PK permit_class_sk</text>
+            <text x="113" y="189" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569">93 rows &middot; type, work, flags</text>
 
-            <line x1="310" y1="103" x2="334" y2="103" stroke="#0369A1" stroke-width="2"/>
-            <polygon points="334,98 344,103 334,108" fill="#0369A1"/>
+            <rect x="16" y="228" width="194" height="86" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="113" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#0F172A">dim_contractor</text>
+            <text x="113" y="273" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">PK contractor_sk</text>
+            <text x="113" y="292" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#334155">319 rows &middot; sk=0 sentinel</text>
 
-            <rect x="344" y="42" width="150" height="122" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
-            <text x="419" y="74" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Silver</text>
-            <text x="419" y="95" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Dedup (permitnum)</text>
-            <text x="419" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#334155" data-i18n="svg.silver_norm">Normalization</text>
-            <text x="419" y="133" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">CadCents | Coords</text>
-            <text x="419" y="151" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#C52B30" data-i18n="svg.silver_quar">+ Explicit quarantine</text>
+            <!-- Center fact -->
+            <rect x="366" y="76" width="228" height="182" rx="10" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
+            <text x="480" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#FFFFFF">fct_permits</text>
+            <text x="480" y="126" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="500" fill="#CBD5E1" data-i18n="star.grain">Grain: 1 row = 1 deduped permit</text>
+            <line x1="390" y1="138" x2="570" y2="138" stroke="#334155" stroke-width="1"/>
+            <text x="480" y="159" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#E0F2FE">5 non-null FKs (100% RI)</text>
+            <text x="480" y="179" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="500" fill="#FFFFFF">est_project_cost_cents (i64)</text>
+            <text x="480" y="198" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="500" fill="#FFFFFF">total_sqft_x100, housing_units</text>
+            <text x="480" y="217" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="500" fill="#FFFFFF">lead_time_days, is_open_lead</text>
+            <text x="480" y="238" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#7DD3FC">1,500 rows &middot; 527.4 KB JSONL</text>
 
-            <line x1="494" y1="103" x2="518" y2="103" stroke="#0369A1" stroke-width="2"/>
-            <polygon points="518,98 528,103 518,108" fill="#0369A1"/>
+            <!-- Right dimensions + outputs -->
+            <rect x="736" y="20" width="208" height="82" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="840" y="46" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#0F172A">dim_property</text>
+            <text x="840" y="67" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">PK property_sk</text>
+            <text x="840" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569">1,432 rows &middot; address, coords</text>
 
-            <rect x="528" y="54" width="136" height="98" rx="8" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
-            <text x="596" y="86" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Gold</text>
-            <text x="596" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#0369A1">std.SoA</text>
-            <text x="596" y="125" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#334155">SecureMap (SipKey)</text>
-            <text x="596" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569" data-i18n="svg.gold_sub">Checked i64 sums</text>
+            <rect x="736" y="124" width="208" height="84" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+            <text x="840" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#0F172A">dim_status</text>
+            <text x="840" y="170" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">PK status_sk</text>
+            <text x="840" y="189" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#475569">12 rows &middot; stage, is_terminal</text>
 
-            <line x1="664" y1="103" x2="688" y2="103" stroke="#0369A1" stroke-width="2"/>
-            <polygon points="688,98 698,103 688,108" fill="#0369A1"/>
-
-            <rect x="698" y="54" width="110" height="98" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
-            <text x="753" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#0F172A">JSON v1</text>
-            <text x="753" y="108" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0369A1">write_atomic</text>
-            <text x="753" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#334155" data-i18n="svg.json_sub">+ stdout table</text>
-
-            <line x1="808" y1="103" x2="826" y2="103" stroke="#0369A1" stroke-width="2"/>
-            <polygon points="826,98 836,103 826,108" fill="#0369A1"/>
-
-            <rect x="836" y="42" width="114" height="122" rx="8" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
-            <text x="893" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Dashboard</text>
-            <text x="893" y="99" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="#E0F2FE">pkg/ui</text>
-            <text x="893" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#E0F2FE">Wasm32</text>
-            <text x="893" y="139" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#CBD5E1">IMPORTS: 0</text>
-            <text x="893" y="154" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#CBD5E1">807 KB (--opt z)</text>
+            <rect x="736" y="228" width="208" height="86" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="840" y="253" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#0F172A">leads_open_projects</text>
+            <text x="840" y="273" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#0369A1" data-i18n="star.leads_sub">1,034 active leads (100%)</text>
+            <text x="840" y="292" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="500" fill="#334155">+ quarantine &amp; 7 soft signals</text>
           </svg>
         </div>
 
-        <div class="packages-row">
-          <div class="package-item">
-            <h3>CLI ETL (<code>package.blood</code>)</h3>
-            <p>
-              <span data-i18n="pkg1.p1">Paginated ingestion, refined types (</span><code>PageLimit</code>, <code>PageCount</code>, <code>CadCents</code><span data-i18n="pkg1.p2">, coordinates), typed effects (</span><code>PermitApi</code>, <code>Fs</code>, <code>Clock</code>, <code>Random</code><span data-i18n="pkg1.p3">), and atomic JSON v1 export.</span>
-            </p>
+        <aside class="gov-note" aria-label="Source boundaries and PII governance" data-i18n-aria-label="gov.aria">
+          <h3 data-i18n="gov.title">Source boundaries &amp; PII governance</h3>
+          <p data-i18n="gov.lead">
+            Checked directly against the official 30-column Socrata schema of Calgary dataset c2es-76ed:
+          </p>
+          <ul>
+            <li>
+              <strong data-i18n="gov.li1_s">Absent at source:</strong>
+              <span data-i18n="gov.li1_b"> property owner, email, phone, and contact columns do not exist in the public dataset — downstream B2B enrichment must join external licensed registries responsibly.</span>
+            </li>
+            <li>
+              <strong data-i18n="gov.li2_s">Intentionally excluded at Bronze:</strong>
+              <span data-i18n="gov.li2_a"> </span><code>applicantname</code><span data-i18n="gov.li2_b"> is populated in ~46% of recent rows and mixes companies with individual names. It is dropped at </span><code>RawPermit</code><span data-i18n="gov.li2_c"> for PII minimization and never reaches </span><code>report.json</code><span data-i18n="gov.li2_d"> or </span><code>out/mart/*.jsonl</code><span data-i18n="gov.li2_e">.</span>
+            </li>
+          </ul>
+        </aside>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="dp.col_name">Data Product</th>
+                <th data-i18n="dp.col_who">Consumer / Decision ("So what?")</th>
+                <th data-i18n="dp.col_live">Observed in Live v2 Sample</th>
+                <th data-i18n="dp.col_out">Delivery</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="dp-name" data-i18n="dp1.name">Open Construction Leads</td>
+                <td data-i18n="dp1.who">B2B suppliers, lenders, and subcontractors targeting active unissued projects (&gt; CAD 100, non-terminal).</td>
+                <td><strong class="mono">1,034</strong> <span data-i18n="dp1.live_a">projects &middot; </span><strong class="mono">CAD 601.2M</strong><span data-i18n="dp1.live_b"> &middot; 347 without contractor (top: CAD 110.0M / 63.2M / 33.5M).</span></td>
+                <td><code>leads_open_projects.jsonl</code> + <span data-i18n="dp1.tab">Open Leads tab (Top 200)</span></td>
+              </tr>
+              <tr>
+                <td class="dp-name" data-i18n="dp2.name">Permitting SLA &amp; Bottleneck Monitor</td>
+                <td data-i18n="dp2.who">Developers and municipal ops tracking approval speed by community and class without skewing missing dates to zero.</td>
+                <td><strong class="mono">232</strong> <span data-i18n="dp2.live_a">issued permits &middot; avg </span><strong class="mono">10.63 d</strong><span data-i18n="dp2.live_b">; </span><code>9999 Online</code><span data-i18n="dp2.live_c"> isolated as </span><code>n/a</code><span data-i18n="dp2.live_d">.</span></td>
+                <td><code>fct_permits.jsonl</code> + <span data-i18n="dp2.tab">Communities / Classes tabs</span></td>
+              </tr>
+              <tr>
+                <td class="dp-name" data-i18n="dp3.name">Source Data Quality Feed</td>
+                <td data-i18n="dp3.who">Data engineers auditing hard rejections separately from non-fatal municipal filing quirks.</td>
+                <td><strong class="mono">0</strong> <span data-i18n="dp3.live_a">hard rejected &middot; </span><strong class="mono">7</strong><span data-i18n="dp3.live_b"> soft signals (3 symbolic costs, 317 missing cost, 645 missing contractor).</span></td>
+                <td><code>report.json</code> + <span data-i18n="dp3.tab">Quarantine &amp; Soft Quality tab</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="insights" class="section">
+      <div class="container">
+        <h2 data-i18n="ins.title">Data &amp; Domain Insights</h2>
+        <p class="section-lead" data-i18n="ins.lead">
+          What the live City of Calgary snapshot (1,500 recent permits, 2026-01-01 onward) reveals about permitting volume, pipeline value, and real municipal data hygiene.
+        </p>
+
+        <div class="split-grid">
+          <div class="panel">
+            <h3 data-i18n="ins.left_title">Commercial &amp; pipeline findings</h3>
+            <ul class="clean-list">
+              <li>
+                <strong data-i18n="ins.l1_t">CAD 601.2M in active review:</strong>
+                <span data-i18n="ins.l1_b"> 1,034 of 1,500 valid permits (68.9%) remain unissued in active triage with estimated cost above CAD 100 — including commercial and multi-family anchors at CAD 110.0M (Downtown), CAD 63.2M (Airport), and CAD 33.5M (Saddle Ridge, 94 units).</span>
+              </li>
+              <li>
+                <strong data-i18n="ins.l2_t">347 open leads without a contractor:</strong>
+                <span data-i18n="ins.l2_b"> roughly one third of active leads list no contractor yet, modeled cleanly via Kimball unknown-member sentinel </span><code>contractor_sk = 0</code><span data-i18n="ins.l2_c"> (</span><code>UNKNOWN / OWNER-BUILDER</code><span data-i18n="ins.l2_d">) so BI joins never drop rows.</span>
+              </li>
+              <li>
+                <strong data-i18n="ins.l3_t">1,432 distinct properties in 1,500 permits:</strong>
+                <span data-i18n="ins.l3_b"> multiple filings share the same civic parcel/building coordinates, validating the separation of </span><code>dim_property</code><span data-i18n="ins.l3_c"> from the permit-level fact grain.</span>
+              </li>
+            </ul>
           </div>
-          <div class="package-item">
-            <h3><span data-i18n="pkg2.title">Wasm Dashboard</span> (<code>dashboard/</code>)</h3>
-            <p>
-              <span data-i18n="pkg2.p1">Isolated manifest with </span><code>caps: []</code><span data-i18n="pkg2.p2">. Compiles core logic and </span><code>pkg/ui</code><span data-i18n="pkg2.p3"> views into a zero-import </span><code>dashboard.wasm</code><span data-i18n="pkg2.p4"> with strict JSON parsing, filters, sorting, detail panel, and live </span><code>EN | PT</code><span data-i18n="pkg2.p5"> switching.</span>
-            </p>
-          </div>
-          <div class="package-item">
-            <h3><span data-i18n="pkg3.title">Loopback Server</span> (<code>dashboard/server/</code>)</h3>
-            <p>
-              <span data-i18n="pkg3.p1">Optional native </span><code>pkg/http</code><span data-i18n="pkg3.p2"> server bound to </span><code>127.0.0.1</code><span data-i18n="pkg3.p3">, with a fixed 11-route </span><code>GET</code><span data-i18n="pkg3.p4"> allowlist, </span><code>Host</code><span data-i18n="pkg3.p5"> validation, </span><code>Fs.stat &lt;= 16 MiB</code><span data-i18n="pkg3.p6">, and security hardening headers.</span>
-            </p>
+
+          <div class="panel">
+            <h3 data-i18n="ins.right_title">Soft quality vs. hard quarantine</h3>
+            <ul class="clean-list">
+              <li>
+                <strong><code>9999 Online</code> (<span data-i18n="ins.r1_c">219 permits, 14.6%</span>):</strong>
+                <span data-i18n="ins.r1_a"> normalized from </span><code>"9999&nbsp;&nbsp;Online"</code><span data-i18n="ins.r1_b">; represents digital intake triage with 194 reported costs and 0 issued permits (</span><code>n/a</code><span data-i18n="ins.r1_d">, never </span><code>0.00 d</code><span data-i18n="ins.r1_e">).</span>
+              </li>
+              <li>
+                <strong><code>9999 - Unspecified</code> (<span data-i18n="ins.r2_c">262 permits, 17.5%</span>):</strong>
+                <span data-i18n="ins.r2_b"> genuine municipal filings (e.g., demolitions and generic permits); only 4 carry a reported cost, while issued rows average 8.56 d.</span>
+              </li>
+              <li>
+                <strong data-i18n="ins.r3_t">Symbolic costs &amp; sparse optional fields:</strong>
+                <span data-i18n="ins.r3_b"> 3 real permits in the live window declare cost &le; CAD 100 (symbolic filings excluded from Leads but retained in Gold); 317 (21.1%) omit cost, 645 (43.0%) omit contractor, and 1,103 (73.5%) omit floor area (</span><code>totalsqft</code><span data-i18n="ins.r3_c">, which includes decimals like </span><code>1969.67</code><span data-i18n="ins.r3_d">).</span>
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -206,7 +283,7 @@
 
     <section id="decisions" class="section">
       <div class="container">
-        <h2 data-i18n="adr.title">Engineering Decisions (6 ADRs)</h2>
+        <h2 data-i18n="adr.title">Engineering Decisions (7 ADRs)</h2>
         <p class="section-lead">
           <span data-i18n="adr.lead1">Every durable trade-off was recorded in </span><code>docs/adr/</code><span data-i18n="adr.lead2"> before implementation.</span>
         </p>
@@ -243,85 +320,73 @@
               </tr>
               <tr>
                 <td class="adr-id">0005</td>
-                <td class="adr-title"><span data-i18n="adr5.t">Atomic JSON v1 + clean</span> <code>stdout</code> <span data-i18n="adr5.t2">table</span></td>
-                <td><span data-i18n="adr5.d1">Writes via </span><code>Fs.write_atomic</code><span data-i18n="adr5.d2"> to preserve existing files on disk errors, forming a stable contract (</span><code>schema_version: 1</code><span data-i18n="adr5.d3">) between the CLI and Wasm dashboard.</span></td>
+                <td class="adr-title"><span data-i18n="adr5.t">Atomic JSON report + clean</span> <code>stdout</code> <span data-i18n="adr5.t2">table</span></td>
+                <td><span data-i18n="adr5.d1">Writes via </span><code>Fs.write_atomic</code><span data-i18n="adr5.d2"> to preserve existing files on disk errors, forming a stable versioned contract between the CLI and Wasm dashboard.</span></td>
               </tr>
               <tr>
                 <td class="adr-id">0006</td>
                 <td class="adr-title" data-i18n="adr6.t">Zero-import Wasm dashboard + loopback server</td>
                 <td><span data-i18n="adr6.d1">Isolates </span><code>dashboard/</code><span data-i18n="adr6.d2"> (</span><code>caps: []</code>, <code>IMPORTS: 0</code><span data-i18n="adr6.d3">) and </span><code>dashboard/server/</code><span data-i18n="adr6.d4"> (</span><code>127.0.0.1</code><span data-i18n="adr6.d5">), with minimal </span><code>// [local-patch]</code><span data-i18n="adr6.d6"> blocks in the official runtime including </span><code>set_lang</code><span data-i18n="adr6.d7">.</span></td>
               </tr>
+              <tr>
+                <td class="adr-id">0007</td>
+                <td class="adr-title" data-i18n="adr7.t">Dimensional model, soft quality &amp; data products</td>
+                <td><span data-i18n="adr7.d1">Evolves contract to </span><code>schema_version: 2</code><span data-i18n="adr7.d2"> (dashboard accepts v1 &amp; v2), separates 7 soft quality flags from hard quarantine, excludes </span><code>applicantname</code><span data-i18n="adr7.d3"> at Bronze, parses </span><code>SqFtHundredths</code><span data-i18n="adr7.d4">, and exports 7 deterministic Star Schema JSONL files with Kimball sentinel </span><code>contractor_sk = 0</code><span data-i18n="adr7.d5">.</span></td>
+              </tr>
             </tbody>
           </table>
         </div>
-
-        <aside class="domain-note" aria-label="Domain note on explicit missing values and preserved municipal classes" data-i18n-aria-label="domain.aria">
-          <h3 data-i18n="domain.title">Explicit missing values &amp; faithful domain modeling</h3>
-          <p>
-            <span data-i18n="domain.p1">Missing costs and issued dates remain </span><code>Option.None</code><span data-i18n="domain.p2"> (rendered literally as </span><code>n/a</code><span data-i18n="domain.p3">) and are never coerced to </span><code>0</code><span data-i18n="domain.p4"> when computing averages. Following the same principle of fidelity to Calgary's source data, two high-volume municipal classes were </span><strong data-i18n="domain.p_strong">preserved</strong><span data-i18n="domain.p5"> instead of being filtered out:</span>
-          </p>
-          <ul>
-            <li>
-              <strong><code>9999 Online</code> (<span data-i18n="domain.li1_count">226 permits in live sample</span>):</strong>
-              <span data-i18n="domain.li1_a"> normalized from </span><code>"9999&nbsp;&nbsp;Online"</code><span data-i18n="domain.li1_b">; represents digital intake triage with </span><code>201</code><span data-i18n="domain.li1_c"> reported costs and </span><code>0</code><span data-i18n="domain.li1_d"> issued permits (</span><code>avg_lead_time_days: n/a</code><span data-i18n="domain.li1_e">, never </span><code>0.00 d</code><span data-i18n="domain.li1_f">).</span>
-            </li>
-            <li>
-              <strong><code>9999 - Unspecified</code> (<span data-i18n="domain.li2_count">234 permits in live sample</span>):</strong>
-              <span data-i18n="domain.li2_a"> groups genuine municipal filings such as demolitions and generic permits; only </span><code>4</code><span data-i18n="domain.li2_b"> carry an estimated cost, while </span><code>84</code><span data-i18n="domain.li2_c"> were issued with an average lead time of </span><code>8.33 d</code><span data-i18n="domain.li2_d">.</span>
-            </li>
-          </ul>
-        </aside>
       </div>
     </section>
 
-    <section id="findings" class="section">
+    <section id="runtime" class="section">
       <div class="container">
-        <h2 data-i18n="find.title">Real-World Findings (Blood v0.0.28)</h2>
-        <p class="section-lead" data-i18n="find.lead">
-          An honest account of the friction encountered building an end-to-end ETL and browser app in a pre-alpha language — and what already stood out.
+        <h2 data-i18n="rt.title">Runtime Notes (Blood v0.0.28)</h2>
+        <p class="section-lead" data-i18n="rt.lead">
+          Implementation notes specific to building on a pre-alpha systems toolchain — kept intentionally separate from the Calgary data domain analysis above.
         </p>
 
         <div class="split-grid">
           <div class="panel">
-            <h3 data-i18n="find.left_title">Field constraints &amp; workarounds</h3>
+            <h3 data-i18n="rt.left_title">Toolchain constraints &amp; workarounds</h3>
             <ul class="clean-list">
               <li>
-                <strong data-i18n="find.l1_t">TLS 1.3 vs. TLS 1.2:</strong>
-                <span data-i18n="find.l1_a"> Blood </span><code>v0.0.28</code><span data-i18n="find.l1_b"> TLS backends negotiate TLS 1.3 only, whereas </span><code>data.calgary.ca</code><span data-i18n="find.l1_c"> speaks TLS 1.2 only. Isolating </span><code>PermitApi.Curl</code><span data-i18n="find.l1_d"> keeps the transport cleanly swappable.</span>
+                <strong data-i18n="rt.l1_t">TLS 1.3 vs. TLS 1.2:</strong>
+                <span data-i18n="rt.l1_a"> Blood </span><code>v0.0.28</code><span data-i18n="rt.l1_b"> TLS backends negotiate TLS 1.3 only, whereas </span><code>data.calgary.ca</code><span data-i18n="rt.l1_c"> speaks TLS 1.2 only. Isolating </span><code>PermitApi.Curl</code><span data-i18n="rt.l1_d"> keeps the transport cleanly swappable.</span>
               </li>
               <li>
-                <strong><span data-i18n="find.l2_t">Real regression in</span> <code>curl 8.18.0</code>:</strong>
-                <span data-i18n="find.l2_a"> </span><code>--proto-redir -all</code><span data-i18n="find.l2_b"> was rejected by the host </span><code>curl</code><span data-i18n="find.l2_c"> (</span><code>exit 2</code><span data-i18n="find.l2_d">) during live runs. Fixed to </span><code>--proto-redir =https</code><span data-i18n="find.l2_e"> (without </span><code>-L</code><span data-i18n="find.l2_f">, so redirects still fail closed).</span>
+                <strong><span data-i18n="rt.l2_t">Real regression in</span> <code>curl 8.18.0</code>:</strong>
+                <span data-i18n="rt.l2_a"> </span><code>--proto-redir -all</code><span data-i18n="rt.l2_b"> was rejected by the host </span><code>curl</code><span data-i18n="rt.l2_c"> (</span><code>exit 2</code><span data-i18n="rt.l2_d">) during live runs. Fixed to </span><code>--proto-redir =https</code><span data-i18n="rt.l2_e"> (without </span><code>-L</code><span data-i18n="rt.l2_f">, so redirects still fail closed).</span>
               </li>
               <li>
-                <strong><span data-i18n="find.l3_t">Wasm text measurement</span> (<code>ui.OutlineText</code>):</strong>
-                <span data-i18n="find.l3_a"> real browser fonts (</span><code>system-ui</code><span data-i18n="find.l3_b"> and </span><code>ui-monospace</code><span data-i18n="find.l3_c"> at weight </span><code>600</code><span data-i18n="find.l3_d">) render slightly wider than the pre-alpha estimator. Fixed with generous column widths and a 1-line </span><code>render.js</code><span data-i18n="find.l3_e"> patch raising </span><code>FACE.tabularMono</code><span data-i18n="find.l3_f"> from </span><code>400</code><span data-i18n="find.l3_g"> to </span><code>600</code><span data-i18n="find.l3_h">.</span>
+                <strong><span data-i18n="rt.l3_t">Wasm text measurement</span> (<code>ui.OutlineText</code>):</strong>
+                <span data-i18n="rt.l3_a"> real browser fonts (</span><code>system-ui</code><span data-i18n="rt.l3_b"> and </span><code>ui-monospace</code><span data-i18n="rt.l3_c"> at weight </span><code>600</code><span data-i18n="rt.l3_d">) render slightly wider than the pre-alpha estimator. Fixed with generous column widths and a 1-line </span><code>render.js</code><span data-i18n="rt.l3_e"> patch raising </span><code>FACE.tabularMono</code><span data-i18n="rt.l3_f"> from </span><code>400</code><span data-i18n="rt.l3_g"> to </span><code>600</code><span data-i18n="rt.l3_h">.</span>
               </li>
               <li>
-                <strong data-i18n="find.l4_t">Dark-desktop web host defaults:</strong>
-                <span data-i18n="find.l4_a"> </span><code>host.js</code><span data-i18n="find.l4_b"> injects dark-mode CSS for </span><code>#access input</code><span data-i18n="find.l4_c"> (overridden in </span><code>index.html</code><span data-i18n="find.l4_d">) and did not map touch drags to </span><code>EV_SCROLL</code><span data-i18n="find.l4_e"> (solved with a bounded </span><code>touchScroll</code><span data-i18n="find.l4_f"> patch).</span>
+                <strong data-i18n="rt.l4_t">Dark-desktop web host defaults:</strong>
+                <span data-i18n="rt.l4_a"> </span><code>host.js</code><span data-i18n="rt.l4_b"> injects dark-mode CSS for </span><code>#access input</code><span data-i18n="rt.l4_c"> (overridden in </span><code>index.html</code><span data-i18n="rt.l4_d">) and did not map touch drags to </span><code>EV_SCROLL</code><span data-i18n="rt.l4_e"> (solved with a bounded </span><code>touchScroll</code><span data-i18n="rt.l4_f"> patch).</span>
               </li>
             </ul>
           </div>
 
           <div class="panel">
-            <h3 data-i18n="find.right_title">What shone in v0.0.28</h3>
+            <h3 data-i18n="rt.right_title">What shone in v0.0.28</h3>
             <ul class="clean-list">
               <li>
-                <strong data-i18n="find.r1_t">Fast compiler feedback:</strong>
-                <span data-i18n="find.r1_a"> </span><code>blood check</code><span data-i18n="find.r1_b"> completed in </span><code>40&ndash;130 ms</code><span data-i18n="find.r1_c"> on the CLI and </span><code>0.08&ndash;1.08 s</code><span data-i18n="find.r1_d"> on the dashboard and server, making tight TDD slices effortless.</span>
+                <strong data-i18n="rt.r1_t">Fast compiler feedback:</strong>
+                <span data-i18n="rt.r1_a"> </span><code>blood check</code><span data-i18n="rt.r1_b"> completed in </span><code>0.1&ndash;1.5 s</code><span data-i18n="rt.r1_c"> across all three packages, making tight TDD slices effortless.</span>
               </li>
               <li>
-                <strong data-i18n="find.r2_t">Incremental test caching:</strong>
-                <span data-i18n="find.r2_a"> native verdict caching (</span><code>25/40</code><span data-i18n="find.r2_b"> cached at root) kept the entire 40-test CLI suite under </span><code>1 s</code><span data-i18n="find.r2_c">.</span>
+                <strong data-i18n="rt.r2_t">Incremental test caching:</strong>
+                <span data-i18n="rt.r2_a"> native verdict caching kept the entire 49-test CLI suite fast (~3 s even with 1,650 property trials and Star Schema checks).</span>
               </li>
               <li>
-                <strong data-i18n="find.r3_t">First-class typed effects:</strong>
-                <span data-i18n="find.r3_a"> swapping layers via </span><code>provide</code><span data-i18n="find.r3_b"> with </span><code>MemFs</code>, <code>SimFs</code>/<code>SimDisk</code>, <code>Clock.Fixed</code>, <code>Random.Fixed</code><span data-i18n="find.r3_c">, and </span><code>Stdio.Capture</code><span data-i18n="find.r3_d">, including disk-fault file preservation tests.</span>
+                <strong data-i18n="rt.r3_t">First-class typed effects:</strong>
+                <span data-i18n="rt.r3_a"> swapping layers via </span><code>provide</code><span data-i18n="rt.r3_b"> with </span><code>MemFs</code>, <code>SimFs</code>/<code>SimDisk</code>, <code>Clock.Fixed</code>, <code>Random.Fixed</code><span data-i18n="rt.r3_c">, and </span><code>Stdio.Capture</code><span data-i18n="rt.r3_d">, including atomic disk-fault preservation tests on both JSON and JSONL marts.</span>
               </li>
               <li>
-                <strong><span data-i18n="find.r4_t">Built-in</span> <code>verify.property</code>:</strong>
-                <span data-i18n="find.r4_a"> proved count conservation, deduplication idempotency, missing-value non-coercion, and determinism across input permutations and </span><code>SipHash</code><span data-i18n="find.r4_b"> keys.</span>
+                <strong><span data-i18n="rt.r4_t">Built-in</span> <code>verify.property</code>:</strong>
+                <span data-i18n="rt.r4_a"> proved count conservation, 100% FK referential integrity, deduplication idempotency, missing-value non-coercion, and determinism across permutations and </span><code>SipHash</code><span data-i18n="rt.r4_b"> keys.</span>
               </li>
             </ul>
           </div>
@@ -340,9 +405,9 @@
           <div class="panel">
             <h3 data-i18n="qual.left_title">Tests &amp; invariants</h3>
             <ul class="clean-list">
-              <li><strong data-i18n="qual.l1_s">67/67 tests passing</strong> <span data-i18n="qual.l1_a">across 3 packages: </span><code>40</code><span data-i18n="qual.l1_b"> CLI, </span><code>21</code><span data-i18n="qual.l1_c"> dashboard, and </span><code>6</code><span data-i18n="qual.l1_d"> loopback server.</span></li>
-              <li><strong data-i18n="qual.l2_s">1,200+ trials</strong> <span data-i18n="qual.l2_a">of property-based testing (</span><code>pkg/verify</code><span data-i18n="qual.l2_b">) covering Silver and Gold invariants.</span></li>
-              <li><strong data-i18n="qual.l3_s">I/O resilience:</strong> <span data-i18n="qual.l3_a">simulated faults on </span><code>SimFs</code><span data-i18n="qual.l3_b"> prove clean </span><code>IoError</code><span data-i18n="qual.l3_c"> propagation without corrupting the existing report on disk.</span></li>
+              <li><strong data-i18n="qual.l1_s">80/80 tests passing</strong> <span data-i18n="qual.l1_a">across 3 packages: </span><code>49</code><span data-i18n="qual.l1_b"> CLI, </span><code>25</code><span data-i18n="qual.l1_c"> dashboard, and </span><code>6</code><span data-i18n="qual.l1_d"> loopback server.</span></li>
+              <li><strong data-i18n="qual.l2_s">1,650 trials</strong> <span data-i18n="qual.l2_a">of property-based testing (</span><code>pkg/verify</code><span data-i18n="qual.l2_b">) covering Silver (600), Gold (600), and Star Schema Mart (450).</span></li>
+              <li><strong data-i18n="qual.l3_s">I/O resilience:</strong> <span data-i18n="qual.l3_a">simulated faults on </span><code>SimFs</code><span data-i18n="qual.l3_b"> prove clean </span><code>IoError</code><span data-i18n="qual.l3_c"> propagation without corrupting existing </span><code>report.json</code><span data-i18n="qual.l3_d"> or </span><code>fct_permits.jsonl</code><span data-i18n="qual.l3_e">.</span></li>
               <li><strong data-i18n="qual.l4_s">Zero technical debt:</strong> <code>0</code> <span data-i18n="qual.l4_a">warnings from </span><code>blood lint</code>, <code>0</code> <span data-i18n="qual.l4_b">code uses of </span><code>innerHTML</code><span data-i18n="qual.l4_c">, and zero pending markers.</span></li>
             </ul>
           </div>
@@ -350,9 +415,9 @@
           <div class="panel">
             <h3 data-i18n="qual.right_title">Threat model &amp; security audits</h3>
             <ul class="clean-list">
-              <li><strong data-i18n="qual.r1_s">2 read-only <code>cloudflare-security</code> audits</strong> <span data-i18n="qual.r1_a">(closing M1 and M2): </span><strong data-i18n="qual.r1_b">0 Critical</strong><span data-i18n="qual.r1_c"> and </span><strong data-i18n="qual.r1_d">0 High</strong><span data-i18n="qual.r1_e">, with every medium and low finding fixed and tested.</span></li>
-              <li><strong data-i18n="qual.r2_s">Milestone 1 (CLI):</strong> <code>curl -q</code> <span data-i18n="qual.r2_a">without shell, strict </span><code>--since</code><span data-i18n="qual.r2_b"> and </span><code>--base-url</code><span data-i18n="qual.r2_c"> validation, shared random </span><code>SipKey</code>, <code>checked_add</code><span data-i18n="qual.r2_d">, and sanitized quarantine details.</span></li>
-              <li><strong data-i18n="qual.r3_s">Milestone 2 (Wasm + Server):</strong> <span data-i18n="qual.r3_a">loopback </span><code>Host</code><span data-i18n="qual.r3_b"> allowlist against DNS rebinding (</span><code>403</code><span data-i18n="qual.r3_c">), </span><code>Fs.stat &lt;= 16 MiB</code><span data-i18n="qual.r3_d"> (</span><code>413</code><span data-i18n="qual.r3_e">), JSON cardinality caps, CSP/</span><code>DENY</code>/<code>nosniff</code>/<code>CORP</code><span data-i18n="qual.r3_f"> headers, and </span><code>0</code><span data-i18n="qual.r3_g"> Wasm imports.</span></li>
+              <li><strong data-i18n="qual.r1_s">2 read-only cloudflare-security audits</strong> <span data-i18n="qual.r1_a">(closing M1 and M2): </span><strong data-i18n="qual.r1_b">0 Critical</strong><span data-i18n="qual.r1_c"> and </span><strong data-i18n="qual.r1_d">0 High</strong><span data-i18n="qual.r1_e">, with every medium and low finding fixed and tested.</span></li>
+              <li><strong data-i18n="qual.r2_s">Pipeline &amp; PII (CLI):</strong> <code>curl -q</code> <span data-i18n="qual.r2_a">without shell, strict </span><code>--since</code>/<code>--base-url</code>/<code>--export-mart</code><span data-i18n="qual.r2_b"> validation, </span><code>applicantname</code><span data-i18n="qual.r2_c"> excluded at Bronze, shared random </span><code>SipKey</code>, <code>checked_add</code><span data-i18n="qual.r2_d">, and sanitized quarantine details.</span></li>
+              <li><strong data-i18n="qual.r3_s">Wasm + Server:</strong> <span data-i18n="qual.r3_a">loopback </span><code>Host</code><span data-i18n="qual.r3_b"> allowlist against DNS rebinding (</span><code>403</code><span data-i18n="qual.r3_c">), </span><code>Fs.stat &lt;= 16 MiB</code><span data-i18n="qual.r3_d"> (</span><code>413</code><span data-i18n="qual.r3_e">), cardinality caps (incl. </span><code>MAX_OPEN_LEADS = 1,000</code><span data-i18n="qual.r3_f">), CSP/</span><code>DENY</code>/<code>nosniff</code>/<code>CORP</code><span data-i18n="qual.r3_g"> headers, and </span><code>0</code><span data-i18n="qual.r3_h"> Wasm imports.</span></li>
             </ul>
           </div>
         </div>
@@ -366,7 +431,7 @@
         <div class="footer-copy">
           <h2 data-i18n="footer.title">Technical feedback &amp; critique</h2>
           <p data-i18n="footer.body">
-            If you work in data engineering or systems programming, feel free to open an Issue with critique on the Silver/Gold modeling, JSON v1 contract, quarantine rules, or using pure WebAssembly for analytical dashboards.
+            If you work in data engineering or systems programming, feel free to open an Issue with critique on the Star Schema design, soft quality vs. hard quarantine boundaries, Open Leads product definition, or pure WebAssembly dashboards.
           </p>
         </div>
 

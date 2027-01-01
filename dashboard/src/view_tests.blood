@@ -30,6 +30,7 @@ test "desktop 1280x800 renders KPIs UTC metadata ranking table and exact CAD det
     assert en_text.contains("1,500")
     assert en_text.contains("CAD 625.5M")
     assert en_text.contains("2026-12-31 05:55 UTC")
+    assert en_text.contains("Open Leads")
     assert en_text.contains("LIVINGSTON")
     assert en_text.contains("CAD 13,954,524.46")
     assert en_text.contains("Top 10 Ranking")
@@ -37,6 +38,7 @@ test "desktop 1280x800 renders KPIs UTC metadata ranking table and exact CAD det
 
     update(mut model, .SetLang(.Pt))
     let pt_text = render_surface_text(mut model, 1280.0, 800.0)?
+    assert pt_text.contains("Obras em Aberto")
     assert pt_text.contains("Ranking Top 10")
     assert pt_text.contains("Distribuição por status")
     assert pt_text.contains("Comunidades")
@@ -50,7 +52,8 @@ test "mobile 390x844 renders EN and PT with detail panel directly under Top 10" 
     assert en_text.contains("1,500")
     assert en_text.contains("CAD 625.5M")
     assert en_text.contains("Communities")
-    assert en_text.contains("Permit Classes")
+    assert en_text.contains("Classes")
+    assert en_text.contains("Leads")
     assert en_text.contains("Quarantine")
     assert en_text.contains("CAD 14.0M")
     assert en_text.contains("LIVINGSTON")
@@ -64,7 +67,8 @@ test "mobile 390x844 renders EN and PT with detail panel directly under Top 10" 
     update(mut model, .SetLang(.Pt))
     let pt_text = render_surface_text(mut model, 390.0, 844.0)?
     assert pt_text.contains("Comunidades")
-    assert pt_text.contains("Classes de Alvará")
+    assert pt_text.contains("Classes")
+    assert pt_text.contains("Obras")
     assert pt_text.contains("Quarentena")
     let pt_rank = pt_text.find("Ranking Top 10")?
     let pt_detail = pt_text.find("Distribuição por status")?
@@ -73,18 +77,76 @@ test "mobile 390x844 renders EN and PT with detail panel directly under Top 10" 
     assert pt_detail < pt_table
 }
 
-test "desktop and mobile render quarantine tab and error callout cleanly in EN and PT" {
+test "desktop and mobile render Open Leads tab with No Contractor filter and detail first on mobile" {
+    let model = State.new()
+    update(mut model, .LoadReportJson { raw: sample_v2_report_json() })
+    update(mut model, .SelectTab(.OpenLeads))
+
+    let en_desk = render_surface_text(mut model, 1280.0, 800.0)?
+    assert en_desk.contains("1,034")
+    assert en_desk.contains("CAD 601.2M")
+    assert en_desk.contains("347")
+    assert en_desk.contains("Value CAD (desc)")
+    assert en_desk.contains("BP2026-23730")
+    assert en_desk.contains("CANA CONSTRUCTION")
+    assert en_desk.contains("1,969.67 sq ft")
+    assert en_desk.contains("No Contractor")
+    let desk_top = en_desk.find("BP2026-23730")?
+    let desk_second = en_desk.find("BP2026-23781")?
+    assert desk_top < desk_second
+
+    let en_mob = render_surface_text(mut model, 390.0, 844.0)?
+    assert en_mob.contains("Top 2 by value in report.json")
+    assert en_mob.contains("100% in leads_open_projects.jsonl")
+    assert en_mob.contains("CAD (desc)")
+    let en_mob_top = en_mob.find("BP2026-23730")?
+    let en_mob_second = en_mob.find("BP2026-23781")?
+    assert en_mob_top < en_mob_second
+    let en_sum_pos = en_mob.find("Open leads")?
+    let en_det_pos = en_mob.find("CANA CONSTRUCTION")?
+    let en_tbl_pos = en_mob.find("CAD (desc)")?
+    assert en_sum_pos < en_det_pos
+    assert en_det_pos < en_tbl_pos
+
+    update(mut model, .SetLeadFilter(.NoContractor))
+    update(mut model, .SetLang(.Pt))
+    let pt_mob = render_surface_text(mut model, 390.0, 844.0)?
+    assert pt_mob.contains("Sem Empreiteiro")
+    assert pt_mob.contains("Top 2 por valor no report.json")
+    assert pt_mob.contains("100% em leads_open_projects.jsonl")
+    assert pt_mob.contains("CAD (desc)")
+    assert pt_mob.contains("BP2026-23781")
+    assert pt_mob.contains("Sem empreiteiro / Próprio")
+    let sum_pos = pt_mob.find("Leads abertos")?
+    let det_pos = pt_mob.find("160 BESSBOROUGH DR SW")?
+    let tbl_pos = pt_mob.find("CAD (desc)")?
+    assert sum_pos < det_pos
+    assert det_pos < tbl_pos
+}
+
+test "desktop and mobile render quarantine tab with both soft quality and hard quarantine in EN and PT" {
+    let live_v2 = State.new()
+    update(mut live_v2, .LoadReportJson { raw: sample_v2_report_json() })
+    update(mut live_v2, .SelectTab(.Quarantine))
+    let live_en = render_surface_text(mut live_v2, 1280.0, 800.0)?
+    assert live_en.contains("Soft Quality Indicators (Preserved in Gold)")
+    assert live_en.contains("21.1%")
+    assert live_en.contains("Symbolic cost (CAD 0-100)")
+    assert live_en.contains("Hard Quarantine (Rejected — 0 records)")
+
     let q_model = State.new()
     update(mut q_model, .LoadReportJson { raw: sample_quarantine_report_json() })
     update(mut q_model, .SelectTab(.Quarantine))
     let q_en = render_surface_text(mut q_model, 1280.0, 800.0)?
-    assert q_en.contains("Quarantine reasons")
+    assert q_en.contains("Soft Quality Indicators")
+    assert q_en.contains("Hard Quarantine (Rejected — 3 records)")
     assert q_en.contains("negative_cost")
     assert q_en.contains("BP-101")
 
     update(mut q_model, .SetLang(.Pt))
     let q_pt_mob = render_surface_text(mut q_model, 390.0, 844.0)?
-    assert q_pt_mob.contains("Motivos de quarentena")
+    assert q_pt_mob.contains("Indicadores de Qualidade (Preservados na Gold)")
+    assert q_pt_mob.contains("Quarentena Dura (Rejeitados — 3 registros)")
     assert q_pt_mob.contains("negative_cost")
     assert q_pt_mob.contains("BP-101")
 

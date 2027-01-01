@@ -31,7 +31,21 @@ pub fn execute_pipeline(
     let gold = aggregate_gold(silver.valid, key) catch {
         std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold aggregation" },
     }
-    let report = build_report(cfg, fetched.pages_fetched, silver, move gold)
+    let quality = compute_soft_quality(silver.valid)
+    let leads = build_open_leads(silver.valid, OPEN_LEADS_REPORT_CAP) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during open leads aggregation" },
+    }
+    if cfg.export_mart is .Some(mart_dir) {
+        let mart = build_dimensional_mart(silver.valid, key) catch {
+            std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during dimensional mart build" },
+        }
+        write_mart_jsonl(mart_dir, mart) catch {
+            std.sys.IoError { kind, path: err_path } => {
+                fail .Io { detail: "${kind.message()} ($err_path)" }
+            },
+        }
+    }
+    let report = build_report(cfg, fetched.pages_fetched, silver, move gold, quality, move leads)
     if cfg.out is .Some(path) {
         write_report_atomic(path, report) catch {
             std.sys.IoError { kind, path: err_path } => {

@@ -21,6 +21,15 @@ priv fn is_missing_key(s: str) -> bool {
     s.is_empty() || std.text.eq_ignore_ascii_case(s, "N/A")
 }
 
+priv fn optional_clean_text(opt: Option<str>) -> Option<str> {
+    let cleaned = normalized_opt(opt)
+    if is_missing_key(cleaned) {
+        .None
+    } else {
+        .Some(cleaned)
+    }
+}
+
 priv fn quarantine(permit_num: str, reason: QuarantineReason, detail: str) -> Result<CleanPermit, QuarantinedRecord> {
     .Err(QuarantinedRecord {
         permit_num: permit_num.clone(),
@@ -69,11 +78,12 @@ pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord>
         DomainError.OutOfBoundsCoord => return quarantine(permit_num, .InvalidDateFormat, "applieddate: $applied_raw"),
     }
     let applied_day = std.time.days_from_civil(applied_date)
+    let applied_date_str = std.time.format_date(applied_date)
 
     let issued_raw = normalized_opt(row.issueddate)
-    let issued_day: Option<i64> = if issued_raw.is_empty() {
-        .None
-    } else {
+    let issued_day: Option<i64> = .None
+    let issued_date_str: Option<str> = .None
+    if !issued_raw.is_empty() {
         let d = parse_socrata_date(issued_raw) catch {
             DomainError.InvalidDate => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
             DomainError.NegativeCost => return quarantine(permit_num, .InvalidDateFormat, "issueddate: $issued_raw"),
@@ -86,13 +96,14 @@ pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord>
         if day < applied_day {
             return quarantine(permit_num, .IssuedBeforeApplied, "issueddate $issued_raw < applieddate $applied_raw")
         }
-        .Some(day)
+        issued_day = .Some(day)
+        issued_date_str = .Some(std.time.format_date(d))
     }
 
     let completed_raw = normalized_opt(row.completeddate)
-    let completed_day: Option<i64> = if completed_raw.is_empty() {
-        .None
-    } else {
+    let completed_day: Option<i64> = .None
+    let completed_date_str: Option<str> = .None
+    if !completed_raw.is_empty() {
         let d = parse_socrata_date(completed_raw) catch {
             DomainError.InvalidDate => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
             DomainError.NegativeCost => return quarantine(permit_num, .InvalidDateFormat, "completeddate: $completed_raw"),
@@ -108,7 +119,8 @@ pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord>
         if issued_day is .Some(id) && day < id {
             return quarantine(permit_num, .CompletedBeforeIssued, "completeddate $completed_raw < issueddate $issued_raw")
         }
-        .Some(day)
+        completed_day = .Some(day)
+        completed_date_str = .Some(std.time.format_date(d))
     }
 
     let cost_raw = match row.estprojectcost {
@@ -165,6 +177,53 @@ pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord>
         return quarantine(permit_num, .MissingPermitClass, "permitclass missing or N/A")
     }
 
+    let description: Option<str> = match optional_clean_text(row.description) {
+        .Some(d) => .Some(truncate_preview(d, DESCRIPTION_MAX_BYTES)),
+        .None => .None,
+    }
+
+    let total_sqft_x100: Option<SqFtHundredths> = match row.totalsqft {
+        .Some(s) => {
+            let trimmed = s.trim()
+            if trimmed.is_empty() {
+                .None
+            } else {
+                try {
+                    .Some(parse_sqft_hundredths(trimmed)?)
+                } catch {
+                    DomainError.InvalidDate
+                    | DomainError.NegativeCost
+                    | DomainError.TooManyDecimals
+                    | DomainError.MalformedNumber
+                    | DomainError.Overflow
+                    | DomainError.OutOfBoundsCoord => .None,
+                }
+            }
+        },
+        .None => .None,
+    }
+
+    let housing_units: Option<u64> = match row.housingunits {
+        .Some(s) => {
+            let trimmed = s.trim()
+            if trimmed.is_empty() {
+                .None
+            } else {
+                try {
+                    .Some(parse_nonneg_u64(trimmed)?)
+                } catch {
+                    DomainError.InvalidDate
+                    | DomainError.NegativeCost
+                    | DomainError.TooManyDecimals
+                    | DomainError.MalformedNumber
+                    | DomainError.Overflow
+                    | DomainError.OutOfBoundsCoord => .None,
+                }
+            }
+        },
+        .None => .None,
+    }
+
     .Ok(CleanPermit {
         permit_num,
         status_current,
@@ -176,6 +235,20 @@ pub fn validate_permit(row: RawPermit) -> Result<CleanPermit, QuarantinedRecord>
         est_project_cost,
         lat_micro,
         lon_micro,
+        applied_date: applied_date_str,
+        issued_date: issued_date_str,
+        completed_date: completed_date_str,
+        community_code: optional_clean_text(row.communitycode),
+        permit_type: optional_clean_text(row.permittype),
+        permit_class_group: optional_clean_text(row.permitclassgroup),
+        permit_class_mapped: optional_clean_text(row.permitclassmapped),
+        work_class: optional_clean_text(row.workclass),
+        work_class_group: optional_clean_text(row.workclassgroup),
+        contractor_name: optional_clean_text(row.contractorname),
+        original_address: optional_clean_text(row.originaladdress),
+        description,
+        total_sqft_x100,
+        housing_units,
     })
 }
 

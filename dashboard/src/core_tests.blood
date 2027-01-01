@@ -242,14 +242,14 @@ test "parse_report_json rejects unsupported schema_version malformed json and in
     }
     assert bad_json
 
-    let bad_schema_json = r#"{"meta":{"schema_version":2,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
+    let bad_schema_json = r#"{"meta":{"schema_version":3,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
     let schema_err: ReportError = try {
         let _ = parse_report_json(bad_schema_json)?
         ReportError.EmptyPayload
     } catch {
         e => e,
     }
-    assert schema_err == ReportError.UnsupportedSchemaVersion { found: 2, expected: 1 }
+    assert schema_err == ReportError.UnsupportedSchemaVersion { found: 3, expected: 2 }
 
     let neg_cost_json = r#"{"meta":{"schema_version":1,"generated_at":"2026-12-31T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":1,"deduplicated":1,"duplicates_removed":0,"valid":1,"quarantined":0},"gold":{"total_valid_permits":1,"total_cost_populated":1,"total_cost_cents":-50,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]}}"#
     let metric_neg = try {
@@ -581,4 +581,192 @@ test "state defaults to English and refreshes localized report errors on SetLang
     update(mut s, .SetLang(.Pt))
     update(mut s, .LoadReportFailed { message: "" })
     assert s.status == LoadStatus.Error { message: "Falha ao carregar relatório." }
+}
+
+priv fn sample_v2_report_json() -> str {
+    r#"{
+  "meta": {
+    "schema_version": 2,
+    "generated_at": "2027-01-01T20:47:10.765Z",
+    "base_url": "https://data.calgary.ca/resource/c2es-76ed.json",
+    "transport": "curl",
+    "since": "2026-01-01",
+    "limit": 500,
+    "pages_requested": 3,
+    "pages_fetched": 3
+  },
+  "counts": {
+    "raw_fetched": 1500,
+    "deduplicated": 1500,
+    "duplicates_removed": 0,
+    "valid": 1500,
+    "quarantined": 0
+  },
+  "gold": {
+    "total_valid_permits": 1500,
+    "total_cost_populated": 1183,
+    "total_cost_cents": 60979839662,
+    "min_cost_cents": 100,
+    "avg_cost_cents": 51546779,
+    "max_cost_cents": 11000000000,
+    "total_issued_permits": 232,
+    "avg_lead_time_days": 10.63,
+    "by_community": [
+      {
+        "name": "LIVINGSTON",
+        "total_permits": 44,
+        "by_status": [{ "status": "In Review", "count": 32 }],
+        "cost_populated_count": 43,
+        "total_cost_cents": 1361012470,
+        "min_cost_cents": 3857600,
+        "avg_cost_cents": 31651453,
+        "max_cost_cents": 111718948,
+        "issued_count": 5,
+        "avg_lead_time_days": 15.0
+      }
+    ],
+    "by_permit_class": [
+      {
+        "name": "1106 - Single Family House",
+        "total_permits": 310,
+        "by_status": [{ "status": "In Review", "count": 300 }],
+        "cost_populated_count": 307,
+        "total_cost_cents": 10899332718,
+        "min_cost_cents": 100000,
+        "avg_cost_cents": 35502712,
+        "max_cost_cents": 200000000,
+        "issued_count": 10,
+        "avg_lead_time_days": 20.5
+      }
+    ]
+  },
+  "quarantine": { "total": 0, "by_reason": [], "records": [] },
+  "quality": {
+    "missing_cost_count": 317,
+    "symbolic_cost_count": 3,
+    "digital_intake_9999_online_count": 219,
+    "unspecified_class_count": 262,
+    "missing_contractor_count": 645,
+    "missing_sqft_count": 1103,
+    "missing_description_count": 385
+  },
+  "leads": {
+    "min_cost_cents": 10000,
+    "total_matching": 1034,
+    "total_value_cents": 60121807754,
+    "without_contractor_count": 347,
+    "cap": 200,
+    "items": [
+      {
+        "permit_num": "BP2026-23730",
+        "applied_date": "2026-12-10",
+        "status_current": "Pending Plans Review Assignment",
+        "community_code": "DNC",
+        "community_name": "DOWNTOWN COMMERCIAL CORE",
+        "permit_class": "3402 - Office",
+        "work_class_group": "New",
+        "contractor_name": "CANA CONSTRUCTION",
+        "original_address": "100 5 AV SW",
+        "description": "Tower core",
+        "est_project_cost_cents": 11000000000,
+        "housing_units": 0,
+        "total_sqft_x100": 196967,
+        "soft_flags": []
+      },
+      {
+        "permit_num": "BP2026-23781",
+        "applied_date": "2026-12-22",
+        "status_current": "Pending Plans Review Assignment",
+        "community_code": "CUR",
+        "community_name": "CURRIE BARRACKS",
+        "permit_class": "1506 - Apt Apartment",
+        "work_class_group": "New",
+        "contractor_name": null,
+        "original_address": "160 BESSBOROUGH DR SW",
+        "description": "Multi-family residential",
+        "est_project_cost_cents": 2276224068,
+        "housing_units": 154,
+        "total_sqft_x100": null,
+        "soft_flags": ["missing_contractor", "missing_sqft"]
+      }
+    ]
+  }
+}"#
+}
+
+test "format_opt_sqft and format_pct_1dp format exact values cleanly" {
+    assert format_opt_sqft(.None) == "n/a"
+    assert format_opt_sqft(.Some(-5)) == "n/a"
+    assert format_opt_sqft(.Some(188_100)) == "1,881 sq ft"
+    assert format_opt_sqft(.Some(196_967)) == "1,969.67 sq ft"
+    assert format_opt_sqft(.Some(105)) == "1.05 sq ft"
+
+    assert format_pct_1dp(0, 0) == "0.0%"
+    assert format_pct_1dp(317, 1500) == "21.1%"
+    assert format_pct_1dp(3, 1500) == "0.2%"
+    assert format_pct_1dp(1103, 1500) == "73.5%"
+}
+
+test "parse_report_json supports v1 defaults and v2 quality leads and caps MAX_OPEN_LEADS" {
+    let v1 = parse_report_json(sample_live_report_json())?
+    assert v1.meta.schema_version == 1
+    assert v1.quality.missing_cost_count == 0
+    assert v1.leads.items.is_empty()
+
+    let v2 = parse_report_json(sample_v2_report_json())?
+    assert v2.meta.schema_version == 2
+    assert v2.quality.symbolic_cost_count == 3
+    assert v2.leads.total_matching == 1034
+    assert v2.leads.items.len() == 2
+    assert v2.leads.items[0].total_sqft_x100 == .Some(196_967)
+    assert v2.leads.items[1].contractor_name is .None
+
+    let many_leads = std.text.with_capacity(300_000)
+    many_leads.push(r#"{"meta":{"schema_version":2,"generated_at":"2027-01-01T00:00:00Z","base_url":"https://data.calgary.ca","transport":"curl","limit":1,"pages_requested":1,"pages_fetched":1},"counts":{"raw_fetched":0,"deduplicated":0,"duplicates_removed":0,"valid":0,"quarantined":0},"gold":{"total_valid_permits":0,"total_cost_populated":0,"total_cost_cents":0,"total_issued_permits":0,"by_community":[],"by_permit_class":[]},"quarantine":{"total":0,"by_reason":[],"records":[]},"leads":{"min_cost_cents":10000,"total_matching":1001,"total_value_cents":20020000,"without_contractor_count":1001,"cap":1000,"items":["#)
+    for i in 0..(MAX_OPEN_LEADS + 1) {
+        if i > 0 {
+            many_leads.push(",")
+        }
+        many_leads.push(r#"{"permit_num":"L","applied_date":"2026-12-01","status_current":"New","community_name":"A","permit_class":"C","est_project_cost_cents":20000}"#)
+    }
+    many_leads.push(r#"]}}"#)
+    let lead_err: ReportError = try {
+        let _ = parse_report_json(many_leads)?
+        ReportError.EmptyPayload
+    } catch {
+        e => e,
+    }
+    assert lead_err == ReportError.CardinalityLimitExceeded {
+        field: "leads.items",
+        count: MAX_OPEN_LEADS + 1,
+        limit: MAX_OPEN_LEADS,
+    }
+}
+
+test "visible_leads filters NoContractor searches and sorts by value or applied date" {
+    let s = State.new()
+    update(mut s, .LoadReportJson { raw: sample_v2_report_json() })
+    update(mut s, .SelectTab(.OpenLeads))
+
+    let all_leads = visible_leads(s)
+    assert all_leads.len() == 2
+    assert all_leads[0].permit_num == "BP2026-23730"
+    assert s.selected_lead == .Some("BP2026-23730")
+
+    update(mut s, .ToggleLeadSort(.AppliedDate))
+    let by_date = visible_leads(s)
+    assert by_date[0].permit_num == "BP2026-23781"
+
+    update(mut s, .SetLeadFilter(.NoContractor))
+    let no_contr = visible_leads(s)
+    assert no_contr.len() == 1
+    assert no_contr[0].permit_num == "BP2026-23781"
+    let .Some(det) = selected_lead_detail(s) else { assert false; return }
+    assert det.housing_units == .Some(154)
+
+    update(mut s, .SetLeadFilter(.All))
+    update(mut s, .SetSearch("bessborough"))
+    let by_addr = visible_leads(s)
+    assert by_addr.len() == 1
+    assert by_addr[0].permit_num == "BP2026-23781"
 }

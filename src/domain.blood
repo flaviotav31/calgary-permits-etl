@@ -5,6 +5,11 @@ pub type PageCount = u64 where self >= 1 && self <= 100
 pub type CadCents = i64 where self >= 0
 pub type CalgaryLatMicro = i64 where self >= 50_800_000 && self <= 51_250_000
 pub type CalgaryLonMicro = i64 where self >= -114_350_000 && self <= -113_850_000
+pub type SqFtHundredths = i64 where self >= 0
+
+pub const SYMBOLIC_COST_MAX_CENTS: i64 = 10_000
+pub const OPEN_LEADS_REPORT_CAP: u64 = 200
+pub const DESCRIPTION_MAX_BYTES: u64 = 240
 
 @derive(Copy, Eq, Show)
 pub enum DomainError {
@@ -23,8 +28,19 @@ pub struct RawPermit {
     pub applieddate: Option<str> = .None,
     pub issueddate: Option<str> = .None,
     pub completeddate: Option<str> = .None,
+    pub permittype: Option<str> = .None,
     pub permitclass: Option<str> = .None,
+    pub permitclassgroup: Option<str> = .None,
+    pub permitclassmapped: Option<str> = .None,
+    pub workclass: Option<str> = .None,
+    pub workclassgroup: Option<str> = .None,
+    pub contractorname: Option<str> = .None,
+    pub originaladdress: Option<str> = .None,
+    pub totalsqft: Option<str> = .None,
+    pub housingunits: Option<str> = .None,
+    pub communitycode: Option<str> = .None,
     pub communityname: Option<str> = .None,
+    pub description: Option<str> = .None,
     pub estprojectcost: Option<str> = .None,
     pub latitude: Option<str> = .None,
     pub longitude: Option<str> = .None,
@@ -58,6 +74,20 @@ pub struct CleanPermit {
     pub est_project_cost: Option<CadCents>,
     pub lat_micro: CalgaryLatMicro,
     pub lon_micro: CalgaryLonMicro,
+    pub applied_date: str = "",
+    pub issued_date: Option<str> = .None,
+    pub completed_date: Option<str> = .None,
+    pub community_code: Option<str> = .None,
+    pub permit_type: Option<str> = .None,
+    pub permit_class_group: Option<str> = .None,
+    pub permit_class_mapped: Option<str> = .None,
+    pub work_class: Option<str> = .None,
+    pub work_class_group: Option<str> = .None,
+    pub contractor_name: Option<str> = .None,
+    pub original_address: Option<str> = .None,
+    pub description: Option<str> = .None,
+    pub total_sqft_x100: Option<SqFtHundredths> = .None,
+    pub housing_units: Option<u64> = .None,
 }
 
 @derive(Eq, Show)
@@ -304,4 +334,148 @@ pub fn parse_calgary_lon(raw: str) -> CalgaryLonMicro fails { DomainError } {
     let micro = parse_coord_micro(raw)?
     let .Some(lon) = CalgaryLonMicro.check(micro) else { fail .OutOfBoundsCoord }
     lon
+}
+
+/// Parses a non-negative square-footage string into exact hundredths (truncating past 2 decimals).
+pub fn parse_sqft_hundredths(raw: str) -> SqFtHundredths fails { DomainError } {
+    let s = raw.trim()
+    let bytes: [u8] = s
+    if bytes.len() == 0 {
+        fail .MalformedNumber
+    }
+    if bytes[0] == 45u8 {
+        fail .NegativeCost
+    }
+    let whole: i64 = 0
+    let int_digits: u64 = 0
+    let i: u64 = 0
+    while i < bytes.len() && bytes[i] != 46u8 {
+        let b = bytes[i]
+        if !is_ascii_digit(b) {
+            fail .MalformedNumber
+        }
+        let d = (b - 48u8).to_i64()
+        if whole > (std.i64.MAX - d) / 10 {
+            fail .Overflow
+        }
+        whole = whole * 10 + d
+        int_digits += 1
+        i += 1
+    }
+    if int_digits == 0 {
+        fail .MalformedNumber
+    }
+    let frac: i64 = 0
+    if i < bytes.len() {
+        i += 1
+        let frac_digits: u64 = 0
+        while i < bytes.len() {
+            let b = bytes[i]
+            if !is_ascii_digit(b) {
+                fail .MalformedNumber
+            }
+            if frac_digits == 0 {
+                frac = (b - 48u8).to_i64() * 10
+            } else if frac_digits == 1 {
+                frac = frac + (b - 48u8).to_i64()
+            }
+            frac_digits += 1
+            i += 1
+        }
+        if frac_digits == 0 {
+            fail .MalformedNumber
+        }
+    }
+    if whole > (std.i64.MAX - frac) / 100 {
+        fail .Overflow
+    }
+    let .Some(val) = SqFtHundredths.check(whole * 100 + frac) else { fail .Overflow }
+    val
+}
+
+/// Strictly parses a non-negative integer string into `u64`.
+pub fn parse_nonneg_u64(raw: str) -> u64 fails { DomainError } {
+    let s = raw.trim()
+    let bytes: [u8] = s
+    if bytes.len() == 0 {
+        fail .MalformedNumber
+    }
+    let acc: u64 = 0
+    for b in bytes {
+        if !is_ascii_digit(b) {
+            fail .MalformedNumber
+        }
+        let d = (b - 48u8).to_u64()
+        if acc > (std.u64.MAX - d) / 10u64 {
+            fail .Overflow
+        }
+        acc = acc * 10u64 + d
+    }
+    acc
+}
+
+pub fn is_terminal_status(status: str) -> bool {
+    std.text.eq_ignore_ascii_case(status, "Completed")
+        || std.text.eq_ignore_ascii_case(status, "Cancelled")
+        || std.text.eq_ignore_ascii_case(status, "Expired")
+        || std.text.eq_ignore_ascii_case(status, "Refused")
+        || std.text.eq_ignore_ascii_case(status, "Withdrawn")
+}
+
+pub fn status_lifecycle_stage(status: str) -> str {
+    if is_terminal_status(status) {
+        "closed"
+    } else if std.text.eq_ignore_ascii_case(status, "Issued Permit") || status.contains("Issued") {
+        "issued"
+    } else {
+        "triage"
+    }
+}
+
+pub fn is_symbolic_cost(cost: Option<CadCents>) -> bool {
+    match cost {
+        .Some(c) => {
+            let cents: i64 = c
+            cents <= SYMBOLIC_COST_MAX_CENTS
+        },
+        .None => false,
+    }
+}
+
+pub fn is_open_lead(p: CleanPermit) -> bool {
+    if p.issued_day is .Some(_) || p.completed_day is .Some(_) || is_terminal_status(p.status_current) {
+        return false
+    }
+    match p.est_project_cost {
+        .Some(c) => {
+            let cents: i64 = c
+            cents > SYMBOLIC_COST_MAX_CENTS
+        },
+        .None => false,
+    }
+}
+
+pub fn compute_soft_flags(p: CleanPermit) -> Vec<str> {
+    let flags: Vec<str> = []
+    if p.est_project_cost is .None {
+        flags.push("missing_cost")
+    } else if is_symbolic_cost(p.est_project_cost) {
+        flags.push("symbolic_cost")
+    }
+    if p.permit_class == "9999 Online" {
+        flags.push("digital_intake_9999_online")
+    }
+    if p.permit_class == "9999 - Unspecified" {
+        flags.push("unspecified_class_9999")
+    }
+    if p.contractor_name is .None {
+        flags.push("missing_contractor")
+    }
+    if p.total_sqft_x100 is .None {
+        flags.push("missing_sqft")
+    }
+    if p.description is .None {
+        flags.push("missing_description")
+    }
+    flags
 }

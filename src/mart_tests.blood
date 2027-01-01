@@ -1,0 +1,309 @@
+namespace calgary_permits_etl
+
+priv fn mart_sip_key_a() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([31u8, 32u8, 33u8, 34u8, 35u8, 36u8, 37u8, 38u8, 39u8, 40u8, 41u8, 42u8, 43u8, 44u8, 45u8, 46u8])
+}
+
+priv fn mart_sip_key_b() -> std.crypto.SipKey {
+    std.crypto.SipKey.from_bytes([46u8, 45u8, 44u8, 43u8, 42u8, 41u8, 40u8, 39u8, 38u8, 37u8, 36u8, 35u8, 34u8, 33u8, 32u8, 31u8])
+}
+
+priv fn count_non_empty_lines(text: str) -> u64 {
+    let lines = text.split("\n")
+    let n: u64 = 0
+    for ln in lines {
+        if !ln.trim().is_empty() {
+            n += 1
+        }
+    }
+    n
+}
+
+priv fn verify_mart_referential_integrity(mart: DimensionalMart, expected_valid: u64) {
+    assert mart.fct_permits.len() == expected_valid
+    assert mart.dim_contractor.len() >= 1
+    assert mart.dim_contractor[0] == DimContractorRow {
+        contractor_sk: UNKNOWN_CONTRACTOR_SK,
+        contractor_name: UNKNOWN_CONTRACTOR_LABEL,
+        is_known: false,
+    }
+    for f in mart.fct_permits {
+        let geo_ok = for g in mart.dim_geography {
+            if g.geography_sk == f.geography_sk { break true }
+        } else { false }
+        assert geo_ok
+
+        let pc_ok = for pc in mart.dim_permit_class {
+            if pc.permit_class_sk == f.permit_class_sk { break true }
+        } else { false }
+        assert pc_ok
+
+        let c_ok = for c in mart.dim_contractor {
+            if c.contractor_sk == f.contractor_sk { break true }
+        } else { false }
+        assert c_ok
+
+        let pr_ok = for pr in mart.dim_property {
+            if pr.property_sk == f.property_sk { break true }
+        } else { false }
+        assert pr_ok
+
+        let st_ok = for s in mart.dim_status {
+            if s.status_sk == f.status_sk { break true }
+        } else { false }
+        assert st_ok
+    }
+}
+
+test "end-to-end --export-mart writes 7 deterministic JSONL files without applicantname PII" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sys.Fs.make_dir_all("/out")?
+        let code = run_with_args([
+            "--out", "/out/report.json",
+            "--export-mart", "/out/mart/",
+        ])
+        assert code == 0
+
+        let report_raw = std.sys.Fs.read_text("/out/report.json")?
+        assert !report_raw.contains("WEST COAST FOOD SERVICE AGENCIES")
+        assert !report_raw.contains("SILVA BUILDING SOLUTIONS")
+        assert !report_raw.contains("applicantname")
+
+        let geo = std.sys.Fs.read_text("/out/mart/dim_geography.jsonl")?
+        let pc = std.sys.Fs.read_text("/out/mart/dim_permit_class.jsonl")?
+        let contr = std.sys.Fs.read_text("/out/mart/dim_contractor.jsonl")?
+        let prop = std.sys.Fs.read_text("/out/mart/dim_property.jsonl")?
+        let st = std.sys.Fs.read_text("/out/mart/dim_status.jsonl")?
+        let fct = std.sys.Fs.read_text("/out/mart/fct_permits.jsonl")?
+        let leads = std.sys.Fs.read_text("/out/mart/leads_open_projects.jsonl")?
+
+        assert count_non_empty_lines(geo) == 4
+        assert count_non_empty_lines(pc) == 3
+        assert count_non_empty_lines(contr) == 1
+        assert count_non_empty_lines(prop) == 4
+        assert count_non_empty_lines(st) == 2
+        assert count_non_empty_lines(fct) == 4
+        assert count_non_empty_lines(leads) == 1
+
+        let first_contr = std.json.decode<DimContractorRow>(contr.trim())?
+        assert first_contr.contractor_sk == 0
+        assert first_contr.contractor_name == "UNKNOWN / OWNER-BUILDER"
+        assert !first_contr.is_known
+
+        assert !contr.contains("WEST COAST FOOD SERVICE AGENCIES")
+        assert !fct.contains("applicantname")
+        let lead_row = std.json.decode<OpenLead>(leads.trim())?
+        assert lead_row.permit_num == "BP2026-24221"
+        assert lead_row.est_project_cost_cents == 750_000
+    }
+}
+
+test "build_open_leads caps report items at 200 while mart keeps 100 percent of leads" {
+    let permits: Vec<CleanPermit> = []
+    for i in 0..215u64 {
+        let cents = (i.to_i64() + 1) * 20_000
+        permits.push(CleanPermit {
+            permit_num: "BP-L-$i",
+            status_current: "Application Received",
+            applied_day: 20_400,
+            issued_day: .None,
+            completed_day: .None,
+            permit_class: "1506 - Apt Apartment",
+            community_name: "MAYLAND",
+            est_project_cost: .Some(CadCents(cents)),
+            lat_micro: CalgaryLatMicro(51_053_191),
+            lon_micro: CalgaryLonMicro(-114_017_015),
+            applied_date: "2026-12-30",
+        })
+    }
+    let summary = build_open_leads(permits, OPEN_LEADS_REPORT_CAP)?
+    assert summary.total_matching == 215
+    assert summary.items.len() == 200
+    assert summary.items[0].permit_num == "BP-L-214"
+
+    let mart = build_dimensional_mart(permits, mart_sip_key_a())?
+    assert mart.leads_open_projects.len() == 215
+    assert mart.fct_permits.len() == 215
+    verify_mart_referential_integrity(mart, 215)
+}
+
+test "write_mart_jsonl failure on SimFs preserves existing fct_permits.jsonl" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    let raw_rows: Vec<RawPermit> = std.json.decode<Vec<RawPermit>>(fixture_json)?
+    provide { std.sim.SimDisk, std.sys.SimFs, std.sys.Random.Fixed } {
+        let key = std.crypto.SipKey.random()?
+        let silver = process_silver(move raw_rows, key)
+        let mart = build_dimensional_mart(silver.valid, key)?
+        std.sys.Fs.make_dir_all("/mart")?
+        let previous = "{\"permit_num\":\"KEEP-ME\"}\n"
+        std.sys.write_text("/mart/fct_permits.jsonl", previous)?
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 32 })
+        let failed = try {
+            write_mart_jsonl("/mart", mart)?
+            false
+        } catch {
+            std.sys.IoError { .. } => true,
+        }
+        assert failed
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+        assert std.sys.Fs.read_text("/mart/fct_permits.jsonl")? == previous
+    }
+}
+
+priv fn synth_permits_for_prop(vals: [u64]) -> Vec<CleanPermit> {
+    let communities = ["MAYLAND", "LIVINGSTON", "BELTLINE", "WALDEN"]
+    let classes = ["9999 Online", "9999 - Unspecified", "1101 - Basement Development", "1506 - Apt Apartment"]
+    let statuses = ["Application Received", "In Review", "Issued Permit", "Completed", "Cancelled"]
+    let contractors: [Option<str>] = [.None, .Some("ALPHA BUILDERS"), .Some("BETA HOMES")]
+
+    let permits: Vec<CleanPermit> = []
+    for i in 0..vals.len() {
+        let v = vals[i]
+        let st = statuses[v % statuses.len()].clone()
+        let issued: Option<i64> = if st == "Issued Permit" || st == "Completed" {
+            .Some(20_400 + (v % 10).to_i64())
+        } else {
+            .None
+        }
+        let completed: Option<i64> = if st == "Completed" {
+            .Some(20_410 + (v % 5).to_i64())
+        } else {
+            .None
+        }
+        let cost: Option<CadCents> = match v % 4 {
+            0 => .None,
+            1 => .Some(CadCents(100)),
+            _ => .Some(CadCents(((v % 500).to_i64() + 1) * 5_000)),
+        }
+        let contr = contractors[v % contractors.len()].clone()
+        permits.push(CleanPermit {
+            permit_num: "BP-P-$i",
+            status_current: st,
+            applied_day: 20_400,
+            issued_day: issued,
+            completed_day: completed,
+            permit_class: classes[(v / 3) % classes.len()].clone(),
+            community_name: communities[(v / 5) % communities.len()].clone(),
+            est_project_cost: cost,
+            lat_micro: CalgaryLatMicro(51_050_000 + (v % 100).to_i64()),
+            lon_micro: CalgaryLonMicro(-114_010_000 - (v % 100).to_i64()),
+            applied_date: "2026-12-30",
+            contractor_name: contr,
+            total_sqft_x100: if v % 2 == 0 { .Some(SqFtHundredths(150_000)) } else { .None },
+        })
+    }
+    permits
+}
+
+priv fn gen_vals_batch(mut t: std.Tape, max_len: u64) -> Vec<u64> {
+    let n = t.pick(max_len + 1)
+    let out: Vec<u64> = []
+    for _ in 0..n {
+        out.push(t.pick(10_000))
+    }
+    out
+}
+
+test "property mart fct_permits equals valid count and 100 percent FK referential integrity" {
+    verify.property(seed: 42, trials: 150) { mut t =>
+        let vals = gen_vals_batch(mut t, 25)
+        let permits = synth_permits_for_prop(vals)
+        let mart = build_dimensional_mart(permits, mart_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        verify_mart_referential_integrity(mart, permits.len())
+        true
+    }
+}
+
+test "property mart quality and leads are deterministic across permutations and siphash keys" {
+    verify.property(seed: 99, trials: 150) { mut t =>
+        let vals = gen_vals_batch(mut t, 20)
+        let permits = synth_permits_for_prop(vals)
+        let rev: Vec<CleanPermit> = []
+        let n = permits.len()
+        for i in 0..n {
+            let p = permits[n - 1 - i]
+            rev.push(CleanPermit {
+                permit_num: p.permit_num.clone(),
+                status_current: p.status_current.clone(),
+                applied_day: p.applied_day,
+                issued_day: p.issued_day,
+                completed_day: p.completed_day,
+                permit_class: p.permit_class.clone(),
+                community_name: p.community_name.clone(),
+                est_project_cost: p.est_project_cost,
+                lat_micro: p.lat_micro,
+                lon_micro: p.lon_micro,
+                applied_date: p.applied_date.clone(),
+                issued_date: p.issued_date.clone(),
+                completed_date: p.completed_date.clone(),
+                community_code: p.community_code.clone(),
+                permit_type: p.permit_type.clone(),
+                permit_class_group: p.permit_class_group.clone(),
+                permit_class_mapped: p.permit_class_mapped.clone(),
+                work_class: p.work_class.clone(),
+                work_class_group: p.work_class_group.clone(),
+                contractor_name: p.contractor_name.clone(),
+                original_address: p.original_address.clone(),
+                description: p.description.clone(),
+                total_sqft_x100: p.total_sqft_x100,
+                housing_units: p.housing_units,
+            })
+        }
+        let m_a = build_dimensional_mart(permits, mart_sip_key_a()) catch {
+            std.Overflow {} => return false,
+        }
+        let m_b = build_dimensional_mart(rev, mart_sip_key_b()) catch {
+            std.Overflow {} => return false,
+        }
+        let q_a = compute_soft_quality(permits)
+        let q_b = compute_soft_quality(rev)
+        let l_a = build_open_leads(permits, OPEN_LEADS_REPORT_CAP) catch {
+            std.Overflow {} => return false,
+        }
+        let l_b = build_open_leads(rev, OPEN_LEADS_REPORT_CAP) catch {
+            std.Overflow {} => return false,
+        }
+        m_a == m_b && q_a == q_b && l_a == l_b
+    }
+}
+
+test "property open leads and soft quality invariants hold" {
+    verify.property(seed: 123, trials: 150) { mut t =>
+        let vals = gen_vals_batch(mut t, 25)
+        let permits = synth_permits_for_prop(vals)
+        let q = compute_soft_quality(permits)
+        let leads = build_open_leads(permits, OPEN_LEADS_REPORT_CAP) catch {
+            std.Overflow {} => return false,
+        }
+        let ok = q.missing_cost_count + q.symbolic_cost_count <= permits.len()
+            && leads.items.len() <= leads.total_matching
+            && leads.items.len() <= OPEN_LEADS_REPORT_CAP
+            && leads.without_contractor_count <= leads.total_matching
+        let gt_ok = for item in leads.items {
+            if item.est_project_cost_cents <= SYMBOLIC_COST_MAX_CENTS {
+                break false
+            }
+        } else { true }
+        let sorted_ok = if leads.items.len() <= 1 {
+            true
+        } else {
+            for i in 1..leads.items.len() {
+                if leads.items[i].est_project_cost_cents > leads.items[i - 1].est_project_cost_cents {
+                    break false
+                }
+            } else { true }
+        }
+        ok && gt_ok && sorted_ok
+    }
+}

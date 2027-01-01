@@ -1,6 +1,6 @@
 namespace calgary_permits_etl
 
-pub const REPORT_SCHEMA_VERSION: u64 = 1
+pub const REPORT_SCHEMA_VERSION: u64 = 2
 pub const TABLE_TOP_LIMIT: u64 = 15
 
 @derive(Eq, Show, std.Json)
@@ -50,6 +50,8 @@ pub struct PipelineReport {
     pub counts: PipelineCounts,
     pub gold: GoldSummary,
     pub quarantine: QuarantineSummary,
+    pub quality: SoftQualitySummary = SoftQualitySummary {},
+    pub leads: OpenLeadsSummary = OpenLeadsSummary {},
 }
 
 pub fn quarantine_reason_label(r: QuarantineReason) -> str {
@@ -83,6 +85,8 @@ pub fn build_report(
     pages_fetched: u64,
     silver: SilverResult,
     move gold: GoldSummary,
+    quality: SoftQualitySummary,
+    move leads: OpenLeadsSummary,
 ) -> PipelineReport needs { std.sys.Clock } {
     let since_opt: Option<str> = match cfg.since {
         .Some(d) => .Some(std.time.format_date(d)),
@@ -139,7 +143,7 @@ pub fn build_report(
         by_reason,
         records,
     }
-    PipelineReport { meta, counts, gold, quarantine }
+    PipelineReport { meta, counts, gold, quarantine, quality, leads }
 }
 
 /// Atomically writes the pretty-printed report JSON to `path` via `std.sys.Fs.write_atomic`.
@@ -264,6 +268,10 @@ pub fn render_summary_table(report: PipelineReport) -> str {
     out.push("Generated: ${m.generated_at} | Transport: ${m.transport} | Since: $since_text | Pages: ${m.pages_fetched}/${m.pages_requested}\n")
     out.push("Counts: fetched=${c.raw_fetched} deduped=${c.deduplicated} dup_removed=${c.duplicates_removed} valid=${c.valid} quarantined=${c.quarantined}\n")
     out.push("Totals: priced=${g.total_cost_populated} total_cad=${fmt_opt_cad(.Some(g.total_cost_cents))} avg_cad=${fmt_opt_cad(g.avg_cost_cents)} issued=${g.total_issued_permits} avg_lead_days=${fmt_opt_days(g.avg_lead_time_days)}\n")
+    let q = report.quality
+    let l = report.leads
+    out.push("Soft Quality: missing_cost=${q.missing_cost_count} symbolic_cost=${q.symbolic_cost_count} online_9999=${q.digital_intake_9999_online_count} unspec_9999=${q.unspecified_class_count} missing_contractor=${q.missing_contractor_count} missing_sqft=${q.missing_sqft_count}\n")
+    out.push("Open Leads: matching=${l.total_matching} total_cad=${fmt_opt_cad(.Some(l.total_value_cents))} without_contractor=${l.without_contractor_count} report_items=${l.items.len()}/${l.cap}\n")
 
     push_group_table(mut out, "Communities", "Community", g.by_community, true)
     push_group_table(mut out, "Permit Classes", "Permit Class", g.by_permit_class, false)

@@ -10,7 +10,20 @@ pub enum Lang {
 pub enum Tab {
     Communities,
     PermitClasses,
+    OpenLeads,
     Quarantine,
+}
+
+@derive(Copy, Eq, Show)
+pub enum LeadFilter {
+    All,
+    NoContractor,
+}
+
+@derive(Copy, Eq, Show)
+pub enum LeadSortColumn {
+    Value,
+    AppliedDate,
 }
 
 @derive(Copy, Eq, Show)
@@ -50,6 +63,9 @@ pub enum Msg {
     ToggleSort(SortColumn),
     SelectRow(str),
     ClearSelection,
+    SetLeadFilter(LeadFilter),
+    ToggleLeadSort(LeadSortColumn),
+    SelectLead(str),
     SetLang(Lang),
 }
 
@@ -73,6 +89,10 @@ pub struct State {
     pub sort_column: SortColumn = .Volume,
     pub sort_direction: SortDirection = .Desc,
     pub selected_group: Option<str> = .None,
+    pub lead_filter: LeadFilter = .All,
+    pub lead_sort_column: LeadSortColumn = .Value,
+    pub lead_sort_direction: SortDirection = .Desc,
+    pub selected_lead: Option<str> = .None,
 }
 
 pub fn State.new() -> State {
@@ -174,7 +194,7 @@ pub fn visible_groups(s: State) -> Vec<GroupAggregate> {
     let source: [GroupAggregate] = match s.active_tab {
         .Communities => report.gold.by_community,
         .PermitClasses => report.gold.by_permit_class,
-        .Quarantine => return out,
+        .OpenLeads | .Quarantine => return out,
     }
     for g in source {
         if needle.is_empty() || contains_ascii_ci(g.name, needle) {
@@ -280,6 +300,106 @@ priv fn reconcile_selection(mut s: State) {
     s.selected_group = .Some(groups[0].name.clone())
 }
 
+priv fn clone_lead(l: OpenLead) -> OpenLead {
+    let flags: Vec<str> = Vec.with_capacity<str>(l.soft_flags.len())
+    for f in l.soft_flags {
+        flags.push(f.clone())
+    }
+    OpenLead {
+        permit_num: l.permit_num.clone(),
+        applied_date: l.applied_date.clone(),
+        status_current: l.status_current.clone(),
+        community_code: l.community_code.clone(),
+        community_name: l.community_name.clone(),
+        permit_class: l.permit_class.clone(),
+        work_class_group: l.work_class_group.clone(),
+        contractor_name: l.contractor_name.clone(),
+        original_address: l.original_address.clone(),
+        description: l.description.clone(),
+        est_project_cost_cents: l.est_project_cost_cents,
+        housing_units: l.housing_units,
+        total_sqft_x100: l.total_sqft_x100,
+        soft_flags: flags,
+    }
+}
+
+priv fn cmp_leads(a: OpenLead, b: OpenLead, col: LeadSortColumn, dir: SortDirection) -> std.Ordering {
+    let primary: std.Ordering = match col {
+        .Value => match dir {
+            .Asc => std.Ord.cmp(a.est_project_cost_cents, b.est_project_cost_cents),
+            .Desc => std.Ord.cmp(b.est_project_cost_cents, a.est_project_cost_cents),
+        },
+        .AppliedDate => match dir {
+            .Asc => std.Ord.cmp(a.applied_date, b.applied_date),
+            .Desc => std.Ord.cmp(b.applied_date, a.applied_date),
+        },
+    }
+    primary
+        .then(std.Ord.cmp(b.est_project_cost_cents, a.est_project_cost_cents))
+        .then(std.Ord.cmp(a.permit_num, b.permit_num))
+}
+
+priv fn opt_contains_ci(opt: Option<str>, needle: str) -> bool {
+    match opt {
+        .Some(s) => contains_ascii_ci(s, needle),
+        .None => false,
+    }
+}
+
+/// Returns filtered and deterministically sorted open construction leads.
+pub fn visible_leads(s: State) -> Vec<OpenLead> {
+    let out: Vec<OpenLead> = []
+    let .Some(report) = s.report else { return out }
+    let needle = s.search.trim()
+    for l in report.leads.items {
+        if s.lead_filter == LeadFilter.NoContractor && l.contractor_name is .Some(_) {
+            continue
+        }
+        let match_search = needle.is_empty()
+            || contains_ascii_ci(l.permit_num, needle)
+            || contains_ascii_ci(l.community_name, needle)
+            || opt_contains_ci(l.contractor_name, needle)
+            || opt_contains_ci(l.original_address, needle)
+            || contains_ascii_ci(l.permit_class, needle)
+            || contains_ascii_ci(l.status_current, needle)
+            || opt_contains_ci(l.description, needle)
+        if match_search {
+            out.push(clone_lead(l))
+        }
+    }
+    let col = s.lead_sort_column
+    let dir = s.lead_sort_direction
+    out.sort_by(|a, b| cmp_leads(a, b, col, dir))
+    out
+}
+
+pub fn selected_lead_detail(s: State) -> Option<OpenLead> {
+    let .Some(target) = s.selected_lead else { return .None }
+    let leads = visible_leads(s)
+    for l in leads {
+        if l.permit_num == target {
+            return .Some(clone_lead(l))
+        }
+    }
+    .None
+}
+
+priv fn reconcile_lead_selection(mut s: State) {
+    let leads = visible_leads(s)
+    if leads.is_empty() {
+        s.selected_lead = .None
+        return
+    }
+    if s.selected_lead is .Some(current) {
+        for l in leads {
+            if l.permit_num == current {
+                return
+            }
+        }
+    }
+    s.selected_lead = .Some(leads[0].permit_num.clone())
+}
+
 /// Applies one dashboard message to `s` and keeps selection consistent with visible rows.
 pub fn update(mut s: State, move msg: Msg) {
     match move msg {
@@ -288,6 +408,7 @@ pub fn update(mut s: State, move msg: Msg) {
                 err => {
                     s.report = .None
                     s.selected_group = .None
+                    s.selected_lead = .None
                     let message = err.describe_in(s.lang)
                     s.last_report_error = .Some(move err)
                     s.status = .Error { message }
@@ -298,6 +419,7 @@ pub fn update(mut s: State, move msg: Msg) {
             s.report = .Some(move parsed)
             s.status = .Ready
             reconcile_selection(mut s)
+            reconcile_lead_selection(mut s)
         },
         .LoadReportFailed { message } => {
             let clean = sanitize_text(message)
@@ -309,19 +431,23 @@ pub fn update(mut s: State, move msg: Msg) {
             s.last_report_error = .None
             s.report = .None
             s.selected_group = .None
+            s.selected_lead = .None
             s.status = .Error { message: msg_text }
         },
         .SelectTab(tab) => {
             s.active_tab = tab
             reconcile_selection(mut s)
+            reconcile_lead_selection(mut s)
         },
         .SetSearch(text) => {
             s.search = sanitize_text(text)
             reconcile_selection(mut s)
+            reconcile_lead_selection(mut s)
         },
         .ClearSearch => {
             s.search = ""
             reconcile_selection(mut s)
+            reconcile_lead_selection(mut s)
         },
         .SetChartMetric(metric) => {
             s.chart_metric = metric
@@ -343,6 +469,25 @@ pub fn update(mut s: State, move msg: Msg) {
         },
         .ClearSelection => {
             s.selected_group = .None
+        },
+        .SetLeadFilter(filter) => {
+            s.lead_filter = filter
+            reconcile_lead_selection(mut s)
+        },
+        .ToggleLeadSort(col) => {
+            if s.lead_sort_column == col {
+                s.lead_sort_direction = match s.lead_sort_direction {
+                    .Desc => .Asc,
+                    .Asc => .Desc,
+                }
+            } else {
+                s.lead_sort_column = col
+                s.lead_sort_direction = .Desc
+            }
+            reconcile_lead_selection(mut s)
+        },
+        .SelectLead(permit_num) => {
+            s.selected_lead = .Some(sanitize_text(permit_num))
         },
         .SetLang(lang) => {
             s.lang = lang

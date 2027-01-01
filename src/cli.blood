@@ -23,6 +23,8 @@ pub struct CliArgs {
     pub pages: u64 = 1,
     @cli.Command(short: "o", help: "Write atomic JSON report to PATH", value_name: "PATH")
     pub out: Option<str> = .None,
+    @cli.Command(help: "Export 7 deterministic Star Schema JSONL files into DIR", value_name: "DIR")
+    pub export_mart: Option<str> = .None,
     @cli.Command(help: "Override API base URL (https:// or loopback http://)", value_name: "URL")
     pub base_url: Option<str> = .None,
     @cli.Command(help: "Transport backend (curl or http)")
@@ -36,6 +38,8 @@ pub enum ConfigError {
     InvalidPages { value: u64 },
     EmptyOutPath,
     InvalidOutPath,
+    EmptyMartDir,
+    InvalidMartDir,
     InvalidBaseUrl { raw: str },
 }
 
@@ -46,6 +50,8 @@ pub fn ConfigError.describe(e: ConfigError) -> str {
         .InvalidPages { value } => "invalid --pages $value: expected integer in 1..=100",
         .EmptyOutPath => "invalid --out path: must not be empty",
         .InvalidOutPath => "invalid --out path: must not contain control characters",
+        .EmptyMartDir => "invalid --export-mart dir: must not be empty",
+        .InvalidMartDir => "invalid --export-mart dir: must not contain control characters",
         .InvalidBaseUrl { raw } => "invalid --base-url '$raw': expected https:// (public host) or loopback http:// URL without userinfo or fragment",
     }
 }
@@ -57,6 +63,7 @@ pub struct RunConfig {
     pub out: Option<str>,
     pub base_url: str,
     pub transport: Transport,
+    pub export_mart: Option<str> = .None,
 }
 
 priv fn has_control_byte(s: str) -> bool {
@@ -144,9 +151,26 @@ pub fn validate_cli(args: CliArgs) -> RunConfig fails { ConfigError } {
             .Some(trimmed.clone())
         },
     }
+    let export_mart: Option<str> = match args.export_mart {
+        .None => .None,
+        .Some(raw) => {
+            if has_control_byte(raw) {
+                fail .InvalidMartDir
+            }
+            let trimmed = raw.trim()
+            if trimmed.is_empty() {
+                fail .EmptyMartDir
+            }
+            let cleaned = trimmed.clone()
+            while cleaned.len() > 1 && cleaned.ends_with("/") {
+                cleaned = cleaned[0..(cleaned.len() - 1)].clone()
+            }
+            .Some(cleaned)
+        },
+    }
     let base_url: str = match args.base_url {
         .None => DEFAULT_BASE_URL,
         .Some(raw) => validate_base_url(raw)?,
     }
-    RunConfig { since, limit, pages, out, base_url, transport: args.transport }
+    RunConfig { since, limit, pages, out, base_url, transport: args.transport, export_mart }
 }

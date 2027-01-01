@@ -174,3 +174,134 @@ test "RawPermit decodes real Calgary JSON payload with omitted and extra fields"
     assert rows[1].estprojectcost is .None
     assert rows[1].completeddate is .None
 }
+
+test "parse_sqft_hundredths handles integers decimals truncation and rejects invalid" {
+    let a: i64 = parse_sqft_hundredths("1881")?
+    let b: i64 = parse_sqft_hundredths("1969.67")?
+    let c: i64 = parse_sqft_hundredths("1969.6")?
+    let d: i64 = parse_sqft_hundredths("1969.679")?
+    let e: i64 = parse_sqft_hundredths("0")?
+    assert a == 188_100
+    assert b == 196_967
+    assert c == 196_960
+    assert d == 196_967
+    assert e == 0
+
+    let neg: DomainError = try {
+        let _ = parse_sqft_hundredths("-10")?
+        DomainError.MalformedNumber
+    } catch {
+        err => err,
+    }
+    assert neg == DomainError.NegativeCost
+
+    let bad: DomainError = try {
+        let _ = parse_sqft_hundredths("12.")?
+        DomainError.Overflow
+    } catch {
+        err => err,
+    }
+    assert bad == DomainError.MalformedNumber
+}
+
+test "parse_nonneg_u64 parses digits and rejects negatives or malformed input" {
+    assert parse_nonneg_u64("0")? == 0
+    assert parse_nonneg_u64("154")? == 154
+
+    let bad: DomainError = try {
+        let _ = parse_nonneg_u64("-1")?
+        DomainError.Overflow
+    } catch {
+        err => err,
+    }
+    assert bad == DomainError.MalformedNumber
+
+    let alpha: DomainError = try {
+        let _ = parse_nonneg_u64("12x")?
+        DomainError.Overflow
+    } catch {
+        err => err,
+    }
+    assert alpha == DomainError.MalformedNumber
+}
+
+test "status lifecycle symbolic cost open leads and soft flags follow ADR 0007" {
+    assert is_terminal_status("Completed")
+    assert is_terminal_status("cancelled")
+    assert is_terminal_status("Expired")
+    assert is_terminal_status("Refused")
+    assert is_terminal_status("Withdrawn")
+    assert !is_terminal_status("In Review")
+    assert !is_terminal_status("Issued Permit")
+
+    assert status_lifecycle_stage("Completed") == "closed"
+    assert status_lifecycle_stage("Issued Permit") == "issued"
+    assert status_lifecycle_stage("Pending Plans Review Assignment") == "triage"
+
+    assert is_symbolic_cost(.Some(CadCents(0)))
+    assert is_symbolic_cost(.Some(CadCents(100)))
+    assert is_symbolic_cost(.Some(CadCents(10_000)))
+    assert !is_symbolic_cost(.Some(CadCents(10_001)))
+    assert !is_symbolic_cost(.None)
+
+    let lead = CleanPermit {
+        permit_num: "BP2026-99999",
+        status_current: "Application Received",
+        applied_day: 20_400,
+        issued_day: .None,
+        completed_day: .None,
+        permit_class: "9999 Online",
+        community_name: "MAYLAND",
+        est_project_cost: .Some(CadCents(500_000)),
+        lat_micro: CalgaryLatMicro(51_053_191),
+        lon_micro: CalgaryLonMicro(-114_017_015),
+        applied_date: "2026-12-30",
+    }
+    assert is_open_lead(lead)
+    let flags = compute_soft_flags(lead)
+    assert flags.len() == 4
+    assert flags[0] == "digital_intake_9999_online"
+    assert flags[1] == "missing_contractor"
+    assert flags[2] == "missing_sqft"
+    assert flags[3] == "missing_description"
+
+    let sym = CleanPermit {
+        permit_num: "BP2026-99998",
+        status_current: "Application Received",
+        applied_day: 20_400,
+        issued_day: .None,
+        completed_day: .None,
+        permit_class: "9999 Online",
+        community_name: "MAYLAND",
+        est_project_cost: .Some(CadCents(100)),
+        lat_micro: CalgaryLatMicro(51_053_191),
+        lon_micro: CalgaryLonMicro(-114_017_015),
+        applied_date: "2026-12-30",
+    }
+    assert !is_open_lead(sym)
+    let sym_flags = compute_soft_flags(sym)
+    assert sym_flags[0] == "symbolic_cost"
+
+    let issued = CleanPermit {
+        permit_num: "BP2026-99997",
+        status_current: "Issued Permit",
+        applied_day: 20_400,
+        issued_day: .Some(20_402),
+        completed_day: .None,
+        permit_class: "9999 Online",
+        community_name: "MAYLAND",
+        est_project_cost: .Some(CadCents(500_000)),
+        lat_micro: CalgaryLatMicro(51_053_191),
+        lon_micro: CalgaryLonMicro(-114_017_015),
+        applied_date: "2026-12-30",
+    }
+    assert !is_open_lead(issued)
+
+    let raw_with_pii = r#"{"permitnum":"BP-PII","applicantname":"PRIVATE PERSON NAME","contractorname":"REAL BUILDER INC"}"#
+    let decoded = std.json.decode<RawPermit>(raw_with_pii)?
+    assert (decoded.permitnum ?? "") == "BP-PII"
+    assert (decoded.contractorname ?? "") == "REAL BUILDER INC"
+    let reencoded = std.json.encode(decoded)
+    assert !reencoded.contains("applicantname")
+    assert !reencoded.contains("PRIVATE PERSON NAME")
+}
