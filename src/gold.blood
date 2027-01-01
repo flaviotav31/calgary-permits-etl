@@ -234,8 +234,7 @@ priv fn build_groups(permits: [CleanPermit], by_community: bool, key: std.crypto
     out
 }
 
-/// Computes deterministic Gold aggregates using a caller-supplied SipHash key and `std.SoA` numeric columns.
-pub fn aggregate_gold(permits: [CleanPermit], key: std.crypto.SipKey) -> GoldSummary fails { std.Overflow } {
+priv fn compute_gold_globals(permits: [CleanPermit]) -> GroupNumericMetrics fails { std.Overflow } {
     let global_rows = PermitNumericRow.SoA.with_capacity(permits.len())
     for p in permits {
         let (has_cost, cost_cents): (bool, i64) = match p.est_project_cost {
@@ -258,12 +257,25 @@ pub fn aggregate_gold(permits: [CleanPermit], key: std.crypto.SipKey) -> GoldSum
         })
     }
     let global_metrics = reduce_numeric_columns(global_rows, 1)?
-    let gm = global_metrics[0]
-    let by_community = build_groups(permits, true, key)?
-    let by_permit_class = build_groups(permits, false, key)?
+    global_metrics[0]
+}
 
+priv fn aggregate_gold_communities(permits: [CleanPermit], key: std.crypto.SipKey) -> Vec<GroupAggregate> fails { std.Overflow } {
+    build_groups(permits, true, key)?
+}
+
+priv fn aggregate_gold_permit_classes(permits: [CleanPermit], key: std.crypto.SipKey) -> Vec<GroupAggregate> fails { std.Overflow } {
+    build_groups(permits, false, key)?
+}
+
+priv fn assemble_gold_summary(
+    total_valid: u64,
+    gm: GroupNumericMetrics,
+    move by_community: Vec<GroupAggregate>,
+    move by_permit_class: Vec<GroupAggregate>,
+) -> GoldSummary fails { std.Overflow } {
     GoldSummary {
-        total_valid_permits: permits.len(),
+        total_valid_permits: total_valid,
         total_cost_populated: gm.cost_count,
         total_cost_cents: gm.cost_sum,
         min_cost_cents: if gm.cost_count > 0 { .Some(gm.cost_min) } else { .None },
@@ -274,6 +286,14 @@ pub fn aggregate_gold(permits: [CleanPermit], key: std.crypto.SipKey) -> GoldSum
         by_community,
         by_permit_class,
     }
+}
+
+/// Computes deterministic Gold aggregates using a caller-supplied SipHash key and `std.SoA` numeric columns.
+priv fn aggregate_gold(permits: [CleanPermit], key: std.crypto.SipKey) -> GoldSummary fails { std.Overflow } {
+    let gm = compute_gold_globals(permits)?
+    let by_community = aggregate_gold_communities(permits, key)?
+    let by_permit_class = aggregate_gold_permit_classes(permits, key)?
+    assemble_gold_summary(permits.len(), gm, move by_community, move by_permit_class)?
 }
 
 /// Counts non-fatal soft quality signals over validated Silver permits.
@@ -344,6 +364,24 @@ priv fn to_open_lead(p: CleanPermit, cost_cents: i64) -> OpenLead {
     }
 }
 
+/// Slices a pre-sorted `OpenLeadsSummary` without re-scanning or re-sorting Silver permits.
+pub fn slice_open_leads(full: OpenLeadsSummary, cap: u64) -> OpenLeadsSummary {
+    let total = full.items.len()
+    let keep = if cap == 0 || cap >= total { total } else { cap }
+    let items: Vec<OpenLead> = Vec.with_capacity<OpenLead>(keep)
+    for i in 0..keep {
+        items.push(full.items[i].clone())
+    }
+    OpenLeadsSummary {
+        min_cost_cents: full.min_cost_cents,
+        total_matching: full.total_matching,
+        total_value_cents: full.total_value_cents,
+        without_contractor_count: full.without_contractor_count,
+        cap,
+        items,
+    }
+}
+
 /// Builds a deterministically sorted Open Construction Leads data product.
 /// Pass `cap = 0` for all matching leads (used by the JSONL mart).
 pub fn build_open_leads(permits: [CleanPermit], cap: u64) -> OpenLeadsSummary fails { std.Overflow } {
@@ -368,17 +406,17 @@ pub fn build_open_leads(permits: [CleanPermit], cap: u64) -> OpenLeadsSummary fa
             .then(std.Ord.cmp(b.applied_date, a.applied_date))
             .then(std.Ord.cmp(a.permit_num, b.permit_num))
     })
-    let keep = if cap == 0 || cap >= total_matching { total_matching } else { cap }
-    let items: Vec<OpenLead> = Vec.with_capacity<OpenLead>(keep)
-    for i in 0..keep {
-        items.push(all[i].clone())
-    }
-    OpenLeadsSummary {
+    let full = OpenLeadsSummary {
         min_cost_cents: SYMBOLIC_COST_MAX_CENTS,
         total_matching,
         total_value_cents,
         without_contractor_count,
-        cap,
-        items,
+        cap: 0,
+        items: all,
+    }
+    if cap == 0 || cap >= total_matching {
+        OpenLeadsSummary { cap, ..full }
+    } else {
+        slice_open_leads(full, cap)
     }
 }

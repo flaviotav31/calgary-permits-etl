@@ -17,43 +17,171 @@ pub fn PipelineError.describe(e: PipelineError) -> str {
     }
 }
 
-/// Runs ingest -> silver -> gold -> atomic JSON export -> stdout summary table.
+/// Runs ingest -> silver -> gold -> atomic JSON/mart/lineage export -> stdout summary table.
 pub fn execute_pipeline(
     cfg: RunConfig,
 ) -> PipelineReport needs { PermitApi, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { PipelineError } {
+    let rec = new_lineage_recorder()
+
     let fetched = fetch_all_permits(cfg) catch {
         err => fail .Ingest { err },
     }
+    let raw_count = fetched.rows.len()
+    record_shared(mut rec, "bronze_http_fetch", "bronze", "network_io", [], raw_count, fetched.fetch_duration_us)
+    record_shared(mut rec, "bronze_json_parse", "bronze", "compute", ["bronze_http_fetch"], raw_count, fetched.parse_duration_us)
+
     let key = std.crypto.SipKey.random() catch {
         errno => fail .Random { detail: "${errno.code}" },
     }
+
+    let t_silver = std.time.Timer.start()
     let silver = process_silver(move fetched.rows, key)
-    let gold = aggregate_gold(silver.valid, key) catch {
-        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold aggregation" },
+    let silver_us = t_silver.elapsed_ns() / 1_000
+    record_shared(mut rec, "silver_validate_dedup", "silver", "compute", ["bronze_json_parse"], silver.valid.len(), silver_us)
+
+    let t_comm = std.time.Timer.start()
+    let gm = compute_gold_globals(silver.valid) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold global aggregation" },
     }
+    let by_community = aggregate_gold_communities(silver.valid, key) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold community aggregation" },
+    }
+    let comm_us = t_comm.elapsed_ns() / 1_000
+    record_shared(mut rec, "gold_community_agg", "gold_report", "compute", ["silver_validate_dedup"], by_community.len(), comm_us)
+
+    let t_class = std.time.Timer.start()
+    let by_permit_class = aggregate_gold_permit_classes(silver.valid, key) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold permit class aggregation" },
+    }
+    let class_us = t_class.elapsed_ns() / 1_000
+    record_shared(mut rec, "gold_permit_class_agg", "gold_report", "compute", ["silver_validate_dedup"], by_permit_class.len(), class_us)
+
+    let gold = assemble_gold_summary(silver.valid.len(), gm, move by_community, move by_permit_class) catch {
+        std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during gold summary assembly" },
+    }
+
+    let t_qual = std.time.Timer.start()
     let quality = compute_soft_quality(silver.valid)
-    let leads = build_open_leads(silver.valid, OPEN_LEADS_REPORT_CAP) catch {
+    let qual_us = t_qual.elapsed_ns() / 1_000
+    record_shared(mut rec, "gold_soft_quality", "gold_report", "compute", ["silver_validate_dedup"], silver.valid.len(), qual_us)
+
+    // Compute full Open Leads once (cap = 0) and share between report.json (Top 200) and mart JSONL (100%).
+    let t_leads = std.time.Timer.start()
+    let full_leads = build_open_leads(silver.valid, 0) catch {
         std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during open leads aggregation" },
     }
-    if cfg.export_mart is .Some(mart_dir) {
-        let mart = build_dimensional_mart(silver.valid, key) catch {
-            std.Overflow {} => fail .Overflow { detail: "numeric sum overflow during dimensional mart build" },
-        }
-        write_mart_jsonl(mart_dir, mart) catch {
-            std.sys.IoError { kind, path: err_path } => {
-                fail .Io { detail: "${kind.message()} ($err_path)" }
-            },
-        }
-    }
-    let report = build_report(cfg, fetched.pages_fetched, silver, move gold, quality, move leads)
+    let leads_us = t_leads.elapsed_ns() / 1_000
+    record_shared(mut rec, "gold_open_leads", "gold_report", "compute", ["silver_validate_dedup"], full_leads.total_matching, leads_us)
+
+    let report_leads = slice_open_leads(full_leads, OPEN_LEADS_REPORT_CAP)
+    let report = build_report(cfg, fetched.pages_fetched, silver, move gold, quality, move report_leads)
+
     if cfg.out is .Some(path) {
-        write_report_atomic(path, report) catch {
+        let report_payload = encode_report_json(report)
+        write_tracked_artifact(
+            mut rec,
+            ArtifactSpec {
+                model: "export_report_json",
+                layer: "gold_report",
+                upstream: ["silver_validate_dedup", "gold_community_agg", "gold_permit_class_agg", "gold_soft_quality", "gold_open_leads"],
+                row_count: report.counts.valid,
+                materialization: "artifact_json",
+                storage_format: "json",
+                path: path.clone(),
+            },
+            report_payload,
+        ) catch {
             std.sys.IoError { kind, path: err_path } => {
                 fail .Io { detail: "${kind.message()} ($err_path)" }
             },
         }
     }
-    std.sys.Stdio.write_out(render_summary_table(report)) catch {
+
+    let mart_exported = false
+    if cfg.export_mart is .Some(mart_dir) {
+        let t_geo = std.time.Timer.start()
+        let geo = build_dim_geography(silver.valid, key)
+        let geo_us = t_geo.elapsed_ns() / 1_000
+        record_shared(mut rec, "dim_geography", "gold_mart", "compute", ["silver_validate_dedup"], geo.rows.len(), geo_us)
+
+        let t_pc = std.time.Timer.start()
+        let pc = build_dim_permit_class(silver.valid, key)
+        let pc_us = t_pc.elapsed_ns() / 1_000
+        record_shared(mut rec, "dim_permit_class", "gold_mart", "compute", ["silver_validate_dedup"], pc.rows.len(), pc_us)
+
+        let t_contr = std.time.Timer.start()
+        let contr = build_dim_contractor(silver.valid, key)
+        let contr_us = t_contr.elapsed_ns() / 1_000
+        record_shared(mut rec, "dim_contractor", "gold_mart", "compute", ["silver_validate_dedup"], contr.rows.len(), contr_us)
+
+        let t_prop = std.time.Timer.start()
+        let prop = build_dim_property(silver.valid, key)
+        let prop_us = t_prop.elapsed_ns() / 1_000
+        record_shared(mut rec, "dim_property", "gold_mart", "compute", ["silver_validate_dedup"], prop.rows.len(), prop_us)
+
+        let t_st = std.time.Timer.start()
+        let st = build_dim_status(silver.valid, key)
+        let st_us = t_st.elapsed_ns() / 1_000
+        record_shared(mut rec, "dim_status", "gold_mart", "compute", ["silver_validate_dedup"], st.rows.len(), st_us)
+
+        let t_fct = std.time.Timer.start()
+        let fct_rows = build_fct_permits(silver.valid, geo.sk_map, pc.sk_map, contr.sk_map, prop.sk_map, st.sk_map)
+        let fct_us = t_fct.elapsed_ns() / 1_000
+        record_shared(
+            mut rec,
+            "fct_permits",
+            "gold_mart",
+            "compute",
+            ["silver_validate_dedup", "dim_geography", "dim_permit_class", "dim_contractor", "dim_property", "dim_status"],
+            fct_rows.len(),
+            fct_us,
+        )
+
+        std.sys.Fs.make_dir_all(mart_dir) catch {
+            std.sys.IoError { kind, path: err_path } => {
+                fail .Io { detail: "${kind.message()} ($err_path)" }
+            },
+        }
+
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_dim_geography", layer: "gold_mart", upstream: ["dim_geography"], row_count: geo.rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "dim_geography.jsonl") }, encode_jsonl_geo(geo.rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_dim_permit_class", layer: "gold_mart", upstream: ["dim_permit_class"], row_count: pc.rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "dim_permit_class.jsonl") }, encode_jsonl_pc(pc.rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_dim_contractor", layer: "gold_mart", upstream: ["dim_contractor"], row_count: contr.rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "dim_contractor.jsonl") }, encode_jsonl_contractor(contr.rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_dim_property", layer: "gold_mart", upstream: ["dim_property"], row_count: prop.rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "dim_property.jsonl") }, encode_jsonl_property(prop.rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_dim_status", layer: "gold_mart", upstream: ["dim_status"], row_count: st.rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "dim_status.jsonl") }, encode_jsonl_status(st.rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_fct_permits", layer: "gold_mart", upstream: ["fct_permits"], row_count: fct_rows.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "fct_permits.jsonl") }, encode_jsonl_fct(fct_rows)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+        write_tracked_artifact(mut rec, ArtifactSpec { model: "write_leads_open_projects", layer: "gold_mart", upstream: ["gold_open_leads"], row_count: full_leads.items.len(), materialization: "artifact_jsonl", storage_format: "jsonl", path: join_mart_path(mart_dir, "leads_open_projects.jsonl") }, encode_jsonl_leads(full_leads.items)) catch {
+            std.sys.IoError { kind, path: err_path } => fail .Io { detail: "${kind.message()} ($err_path)" },
+        }
+
+        let mart_manifest = build_lineage_manifest(rec, report.meta.generated_at, fetched.pages_fetched)
+        write_lineage_manifest_atomic(mart_dir, mart_manifest) catch {
+            std.sys.IoError { kind, path: err_path } => {
+                fail .Io { detail: "${kind.message()} ($err_path)" }
+            },
+        }
+        mart_exported = true
+        std.sys.Stdio.write_out("${render_summary_table(report)}\n${render_execution_profile(mart_manifest, mart_exported)}") catch {
+            std.sys.IoError { kind, path: err_path } => {
+                fail .Io { detail: "${kind.message()} ($err_path)" }
+            },
+        }
+        return report
+    }
+
+    let manifest = build_lineage_manifest(rec, report.meta.generated_at, fetched.pages_fetched)
+    std.sys.Stdio.write_out("${render_summary_table(report)}\n${render_execution_profile(manifest, mart_exported)}") catch {
         std.sys.IoError { kind, path: err_path } => {
             fail .Io { detail: "${kind.message()} ($err_path)" }
         },

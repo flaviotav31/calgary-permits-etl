@@ -1,0 +1,299 @@
+namespace calgary_permits_etl
+
+test "lineage_manifest proves 21-node acyclic DAG zero intra-run rebuilds and 8 data write commits" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sys.Fs.make_dir_all("/out")?
+        let code = run_with_args([
+            "--out", "/out/report.json",
+            "--export-mart", "/out/mart",
+        ])
+        assert code == 0
+
+        let raw_manifest = std.sys.Fs.read_text("/out/mart/lineage_manifest.json")?
+        let manifest = std.json.decode<LineageManifest>(raw_manifest)?
+
+        assert manifest.schema_version == 1
+        assert manifest.generated_at == "1970-01-01T00:00:00Z"
+        assert manifest.open_table_format == "none"
+        assert manifest.inter_run_strategy == "full_refresh_window"
+        assert manifest.pages_fetched == 1
+        assert manifest.nodes.len() == 21
+        assert manifest.summary.total_write_commits == 8
+        assert manifest.summary.intra_run_rebuilds == 0
+        assert validate_lineage_dag(manifest) == .Ok(())
+
+        let artifact_nodes: u64 = 0
+        let shared_nodes: u64 = 0
+        let found_leads_writer = false
+        for n in manifest.nodes {
+            assert n.execution_count == 1
+            assert !n.intra_run_rebuild
+            assert n.inter_run_strategy == "full_refresh_window"
+            if n.io_class == "disk_io" {
+                artifact_nodes += 1
+                assert n.write_commits == 1
+                match n.storage_format {
+                    .Some(fmt) => assert fmt == "json" || fmt == "jsonl",
+                    .None => assert false,
+                }
+                match n.artifact_file {
+                    .Some(af) => {
+                        assert !af.is_empty()
+                        assert !af.contains("/")
+                        assert !af.contains("\\")
+                    },
+                    .None => assert false,
+                }
+            } else {
+                shared_nodes += 1
+                assert n.write_commits == 0
+                assert n.intra_run_materialization == "in_memory_shared"
+                assert n.storage_format == .None
+                assert n.artifact_file == .None
+            }
+            if n.model == "write_leads_open_projects" {
+                found_leads_writer = true
+                assert n.upstream.len() == 1
+                assert n.upstream[0] == "gold_open_leads"
+                assert n.artifact_file == .Some("leads_open_projects.jsonl")
+                assert n.storage_format == .Some("jsonl")
+            }
+            if n.model == "export_report_json" {
+                assert n.artifact_file == .Some("report.json")
+                assert n.storage_format == .Some("json")
+            }
+        }
+        assert artifact_nodes == 8
+        assert shared_nodes == 13
+        assert found_leads_writer
+
+        let stdout = std.sys.Stdio.Capture.stdout_text()?
+        assert stdout.contains("Execution Profile")
+        assert stdout.contains("intra_run_rebuilds=0")
+        assert stdout.contains("data_write_commits=8")
+        assert stdout.contains("Mart manifest: lineage_manifest.json")
+        let sbytes: [u8] = stdout
+        for b in sbytes {
+            assert b != 27u8
+        }
+    }
+}
+
+test "LineageRecorder flags intra-run rebuilds and DAG validator rejects malformed graphs" {
+    let rec = new_lineage_recorder()
+    record_shared(mut rec, "bronze", "bronze", "network_io", [], 10, 100)
+    record_shared(mut rec, "gold_leads", "gold_report", "compute", ["bronze"], 5, 50)
+    record_shared(mut rec, "gold_leads", "gold_report", "compute", ["bronze"], 5, 60)
+    let rebuild_manifest = build_lineage_manifest(rec, "2027-01-01T00:00:00Z", 1)
+    assert rebuild_manifest.nodes.len() == 2
+    assert rebuild_manifest.nodes[1].execution_count == 2
+    assert rebuild_manifest.nodes[1].intra_run_rebuild
+    assert rebuild_manifest.nodes[1].duration_us == 110
+    assert rebuild_manifest.summary.intra_run_rebuilds == 1
+    assert validate_lineage_dag(rebuild_manifest) == .Ok(())
+
+    // Cycle detection: a -> b -> a
+    let cyc_nodes: Vec<LineageNode> = [
+        LineageNode {
+            model: "a",
+            layer: "silver",
+            io_class: "compute",
+            upstream: ["b"],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "in_memory_shared",
+            inter_run_strategy: "full_refresh_window",
+            write_commits: 0,
+            duration_us: 1,
+        },
+        LineageNode {
+            model: "b",
+            layer: "gold_report",
+            io_class: "compute",
+            upstream: ["a"],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "in_memory_shared",
+            inter_run_strategy: "full_refresh_window",
+            write_commits: 0,
+            duration_us: 1,
+        },
+    ]
+    let cyc_manifest = LineageManifest {
+        schema_version: 1,
+        generated_at: "2027-01-01T00:00:00Z",
+        open_table_format: "none",
+        inter_run_strategy: "full_refresh_window",
+        pages_fetched: 1,
+        summary: compute_lineage_summary(cyc_nodes),
+        nodes: cyc_nodes,
+    }
+    let cyc_err = validate_lineage_dag(cyc_manifest)
+    match cyc_err {
+        .Err(.CycleDetected { .. }) => {},
+        _ => assert false,
+    }
+
+    // Dangling upstream
+    let miss_nodes: Vec<LineageNode> = [
+        LineageNode {
+            model: "only",
+            layer: "silver",
+            io_class: "compute",
+            upstream: ["ghost"],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "in_memory_shared",
+            inter_run_strategy: "full_refresh_window",
+            write_commits: 0,
+            duration_us: 1,
+        },
+    ]
+    let miss_manifest = LineageManifest {
+        schema_version: 1,
+        generated_at: "2027-01-01T00:00:00Z",
+        open_table_format: "none",
+        inter_run_strategy: "full_refresh_window",
+        pages_fetched: 1,
+        summary: compute_lineage_summary(miss_nodes),
+        nodes: miss_nodes,
+    }
+    assert validate_lineage_dag(miss_manifest) == .Err(.MissingUpstream { model: "only", upstream: "ghost" })
+
+    // Duplicate model name
+    let dup_nodes: Vec<LineageNode> = [
+        LineageNode {
+            model: "dup",
+            layer: "silver",
+            io_class: "compute",
+            upstream: [],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "in_memory_shared",
+            inter_run_strategy: "full_refresh_window",
+            write_commits: 0,
+            duration_us: 1,
+        },
+        LineageNode {
+            model: "dup",
+            layer: "gold_report",
+            io_class: "compute",
+            upstream: [],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "in_memory_shared",
+            inter_run_strategy: "full_refresh_window",
+            write_commits: 0,
+            duration_us: 1,
+        },
+    ]
+    let dup_manifest = LineageManifest {
+        schema_version: 1,
+        generated_at: "2027-01-01T00:00:00Z",
+        open_table_format: "none",
+        inter_run_strategy: "full_refresh_window",
+        pages_fetched: 1,
+        summary: compute_lineage_summary(dup_nodes),
+        nodes: dup_nodes,
+    }
+    assert validate_lineage_dag(dup_manifest) == .Err(.DuplicateModel { model: "dup" })
+
+    // Host path leaked into artifact_file
+    let path_nodes: Vec<LineageNode> = [
+        LineageNode {
+            model: "writer",
+            layer: "gold_mart",
+            io_class: "disk_io",
+            upstream: [],
+            row_count: 1,
+            execution_count: 1,
+            intra_run_rebuild: false,
+            intra_run_materialization: "artifact_jsonl",
+            inter_run_strategy: "full_refresh_window",
+            storage_format: .Some("jsonl"),
+            artifact_file: .Some("/tmp/host/fct_permits.jsonl"),
+            write_commits: 1,
+            duration_us: 1,
+        },
+    ]
+    let path_manifest = LineageManifest {
+        schema_version: 1,
+        generated_at: "2027-01-01T00:00:00Z",
+        open_table_format: "none",
+        inter_run_strategy: "full_refresh_window",
+        pages_fetched: 1,
+        summary: compute_lineage_summary(path_nodes),
+        nodes: path_nodes,
+    }
+    assert validate_lineage_dag(path_manifest) == .Err(.InvalidArtifactFile { model: "writer", file: "/tmp/host/fct_permits.jsonl" })
+}
+
+test "Clock.Test produces deterministic positive durations matching summary sums" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sys.MemFs,
+        std.sys.Clock.Test,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sys.Clock.Test.reset()
+        std.sys.Clock.Test.set_step(std.time.nanos(25_000))
+        std.sys.Fs.make_dir_all("/out")?
+        let code = run_with_args([
+            "--out", "/out/report.json",
+            "--export-mart", "/out/mart",
+        ])
+        assert code == 0
+
+        let raw_manifest = std.sys.Fs.read_text("/out/mart/lineage_manifest.json")?
+        let manifest = std.json.decode<LineageManifest>(raw_manifest)?
+        assert validate_lineage_dag(manifest) == .Ok(())
+        assert manifest.summary.network_io_us > 0
+        assert manifest.summary.compute_us > 0
+        assert manifest.summary.disk_io_us > 0
+        let sum_nodes: u64 = 0
+        for n in manifest.nodes {
+            assert n.duration_us > 0
+            sum_nodes += n.duration_us
+        }
+        assert manifest.summary.total_duration_us == manifest.summary.network_io_us + manifest.summary.compute_us + manifest.summary.disk_io_us
+        assert manifest.summary.total_duration_us == sum_nodes
+    }
+}
+
+test "SimFs disk failure during mart export preserves existing file and omits lineage_manifest" {
+    let fixture_json = provide { std.sys.Host } { std.sys.Fs.read_text("fixtures/calgary_sample.json")? }
+    provide {
+        std.sim.SimDisk,
+        std.sys.SimFs,
+        std.sys.Clock.Fixed,
+        std.sys.Stdio.Capture,
+        std.sys.Random.Fixed,
+        FixturePermitApi(fixture_json),
+    } {
+        std.sys.Fs.make_dir_all("/mart")?
+        let sentinel = "{\"permit_num\":\"SENTINEL-KEEP\"}\n"
+        std.sys.write_text("/mart/fct_permits.jsonl", sentinel)?
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 64 })
+        let code = run_with_args(["--export-mart", "/mart"])
+        assert code == 1
+
+        std.sim.Disk.faults(std.sim.SimFsFaults { eio_at: 0, space: 0 })
+        assert std.sys.Fs.read_text("/mart/fct_permits.jsonl")? == sentinel
+        assert !std.sys.Fs.exists("/mart/lineage_manifest.json")?
+    }
+}

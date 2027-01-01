@@ -86,7 +86,7 @@ test "PermitApi.Http paginates with http.Client.Stub and stops on short page" {
     provide { http.Client.Stub(.empty()) } {
         http.ClientStubCtrl.on(http.Method.Get, .Url { url: url1.clone() }, 200, p1)
         http.ClientStubCtrl.on(http.Method.Get, .Url { url: url2.clone() }, 200, p2)
-        provide { PermitApi.Http } {
+        provide { std.sys.Clock.Fixed, PermitApi.Http } {
             let res = fetch_all_permits(cfg)?
             assert res.pages_fetched == 2
             assert res.rows.len() == 3
@@ -109,7 +109,7 @@ test "PermitApi.Http stops at configured pages limit" {
     provide { http.Client.Stub(.empty()) } {
         http.ClientStubCtrl.on(http.Method.Get, .Url { url: url1 }, 200, full)
         http.ClientStubCtrl.on(http.Method.Get, .Url { url: url2 }, 200, full)
-        provide { PermitApi.Http } {
+        provide { std.sys.Clock.Fixed, PermitApi.Http } {
             let res = fetch_all_permits(cfg)?
             assert res.pages_fetched == 2
             assert res.rows.len() == 2
@@ -130,7 +130,7 @@ test "PermitApi.Http reports HTTP 500 with truncated sanitized preview" {
 
     provide { http.Client.Stub(.empty()) } {
         http.ClientStubCtrl.on(http.Method.Get, .Url { url }, 500, body)
-        provide { PermitApi.Http } {
+        provide { std.sys.Clock.Fixed, PermitApi.Http } {
             let ok = try {
                 let _ = fetch_all_permits(cfg)?
                 false
@@ -164,7 +164,7 @@ test "PermitApi.Http reports invalid JSON with page number" {
 
     provide { http.Client.Stub(.empty()) } {
         http.ClientStubCtrl.on(http.Method.Get, .Url { url }, 200, "{not-valid-json")
-        provide { PermitApi.Http } {
+        provide { std.sys.Clock.Fixed, PermitApi.Http } {
             let got_page: u64 = try {
                 let _ = fetch_all_permits(cfg)?
                 0

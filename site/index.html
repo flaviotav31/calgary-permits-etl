@@ -48,7 +48,7 @@
           </li>
           <li>
             <span class="metric-label" data-i18n="m2.label">Automated tests</span>
-            <span class="metric-value metric-ok" data-i18n="m2.value">80/80 tests</span>
+            <span class="metric-value metric-ok" data-i18n="m2.value">84/84 tests</span>
           </li>
           <li>
             <span class="metric-label" data-i18n="m3.label">Wasm bundle</span>
@@ -231,6 +231,93 @@
             </tbody>
           </table>
         </div>
+        <aside class="gov-note" aria-label="Execution profile and DAG lineage" data-i18n-aria-label="ep.aria">
+          <h3 data-i18n="ep.title">Execution Profile &amp; DAG Lineage (v2.1)</h3>
+          <p>
+            <span data-i18n="ep.lead1">Measured monotonically via </span><code>std.time.Timer</code><span data-i18n="ep.lead2"> on the live 1,500-permit, 3-page run: </span><strong class="mono">5,970.62 ms</strong><span data-i18n="ep.lead3"> total (</span><strong class="mono">99.56%</strong> <code>network_io</code><span data-i18n="ep.lead4">, </span><strong class="mono">0.42%</strong> <code>compute</code><span data-i18n="ep.lead5">, </span><strong class="mono">0.02%</strong> <code>disk_io</code><span data-i18n="ep.lead6">). Manifest: </span><code>21</code><span data-i18n="ep.lead7"> acyclic DAG nodes, </span><code>intra_run_rebuilds: 0</code><span data-i18n="ep.lead8">, </span><code>data_write_commits: 8</code><span data-i18n="ep.lead9"> (1/model, excluding metadata), </span><code>open_table_format: none</code><span data-i18n="ep.lead10">, strategy </span><code>full_refresh_window</code><span data-i18n="ep.lead11">. </span><a href="https://github.com/flaviotav31/calgary-permits-etl/blob/main/docs/adr/0008-execution-telemetry-dag-lineage-and-materialization.md" target="_blank" rel="noopener noreferrer" data-i18n="ep.adr_link">Read ADR 0008</a><span data-i18n="ep.lead12">.</span>
+          </p>
+        </aside>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="ep.col_layer">Layer</th>
+                <th data-i18n="ep.col_model">Model / Stage</th>
+                <th data-i18n="ep.col_io">I/O Class</th>
+                <th data-i18n="ep.col_rows">Rows</th>
+                <th data-i18n="ep.col_rc">Rebuilds / Commits</th>
+                <th data-i18n="ep.col_dur">Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>bronze</code></td>
+                <td><code>bronze_http_fetch</code></td>
+                <td><code>network_io</code></td>
+                <td class="mono">1,500</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">5,944.38 ms</td>
+              </tr>
+              <tr>
+                <td><code>bronze</code></td>
+                <td><code>bronze_json_parse</code></td>
+                <td><code>compute</code></td>
+                <td class="mono">1,500</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">11.85 ms</td>
+              </tr>
+              <tr>
+                <td><code>silver</code></td>
+                <td><code>silver_validate_dedup</code></td>
+                <td><code>compute</code></td>
+                <td class="mono">1,500</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">6.22 ms</td>
+              </tr>
+              <tr>
+                <td><code>gold_report</code></td>
+                <td><code>gold_community_agg</code> + <code>permit_class</code> + <code>soft_quality</code> + <code>open_leads</code></td>
+                <td><code>compute</code></td>
+                <td class="mono">235 / 68 / 1,500 / 1,034</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">1.76 ms</td>
+              </tr>
+              <tr>
+                <td><code>gold_report</code></td>
+                <td><code>export_report_json</code> (<code>json</code>)</td>
+                <td><code>disk_io</code></td>
+                <td class="mono">1,500</td>
+                <td class="mono">0 / 1</td>
+                <td class="mono">0.41 ms</td>
+              </tr>
+              <tr>
+                <td><code>gold_mart</code></td>
+                <td><code>dim_geography</code>, <code>dim_permit_class</code>, <code>dim_contractor</code>, <code>dim_property</code>, <code>dim_status</code></td>
+                <td><code>compute</code></td>
+                <td class="mono">235 / 93 / 319 / 1,432 / 12</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">3.02 ms</td>
+              </tr>
+              <tr>
+                <td><code>gold_mart</code></td>
+                <td><code>fct_permits</code></td>
+                <td><code>compute</code></td>
+                <td class="mono">1,500</td>
+                <td class="mono">0 / 0</td>
+                <td class="mono">2.00 ms</td>
+              </tr>
+              <tr>
+                <td><code>gold_mart</code></td>
+                <td><code>write_dim_*</code> + <code>write_fct_permits</code> + <code>write_leads_open_projects</code> (<code>jsonl</code>)</td>
+                <td><code>disk_io</code></td>
+                <td class="mono">7 files</td>
+                <td class="mono">0 / 7</td>
+                <td class="mono">0.98 ms</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -283,7 +370,7 @@
 
     <section id="decisions" class="section">
       <div class="container">
-        <h2 data-i18n="adr.title">Engineering Decisions (7 ADRs)</h2>
+        <h2 data-i18n="adr.title">Engineering Decisions (8 ADRs)</h2>
         <p class="section-lead">
           <span data-i18n="adr.lead1">Every durable trade-off was recorded in </span><code>docs/adr/</code><span data-i18n="adr.lead2"> before implementation.</span>
         </p>
@@ -332,6 +419,11 @@
                 <td class="adr-id">0007</td>
                 <td class="adr-title" data-i18n="adr7.t">Dimensional model, soft quality &amp; data products</td>
                 <td><span data-i18n="adr7.d1">Evolves contract to </span><code>schema_version: 2</code><span data-i18n="adr7.d2"> (dashboard accepts v1 &amp; v2), separates 7 soft quality flags from hard quarantine, excludes </span><code>applicantname</code><span data-i18n="adr7.d3"> at Bronze, parses </span><code>SqFtHundredths</code><span data-i18n="adr7.d4">, and exports 7 deterministic Star Schema JSONL files with Kimball sentinel </span><code>contractor_sk = 0</code><span data-i18n="adr7.d5">.</span></td>
+              </tr>
+              <tr>
+                <td class="adr-id">0008</td>
+                <td class="adr-title" data-i18n="adr8.t">Execution telemetry, DAG lineage &amp; materialization</td>
+                <td><span data-i18n="adr8.d1">Adds monotonic per-stage timings (</span><code>network_io</code> / <code>compute</code> / <code>disk_io</code><span data-i18n="adr8.d2">), removes the </span><code>gold_open_leads</code><span data-i18n="adr8.d3"> intra-run rebuild, emits atomic </span><code>lineage_manifest.json</code><span data-i18n="adr8.d4"> (</span><code>open_table_format: none</code>, <code>total_write_commits = 8</code><span data-i18n="adr8.d5"> data artifacts), and documents </span><code>full_refresh_window</code><span data-i18n="adr8.d6"> plus downstream probabilistic Entity Resolution (Splink/DuckDB).</span></td>
               </tr>
             </tbody>
           </table>

@@ -9,15 +9,16 @@ Built with zero JavaScript frameworks, zero Node/npm dependencies, strict domain
 - **Case Study (`EN | PT`):** https://calgary-permits-etl.vercel.app/
 - **Interactive Wasm Dashboard:** https://calgary-permits-etl.vercel.app/app/
 
-## Verified Metrics (v2)
+## Verified Metrics (v2.1)
 
 | Metric | Value |
 | :--- | :--- |
 | Toolchain | `blood v0.0.28` (`clang` + `lld`) |
-| Automated tests | **80/80 passing** across 3 packages (`49` CLI · `25` Dashboard · `6` Server) |
+| Automated tests | **84/84 passing** across 3 packages (`53` CLI · `25` Dashboard · `6` Server) |
 | Property-based testing | **1,650 trials** (`pkg/verify`: `600` Silver · `600` Gold · `450` Star Schema Mart) |
 | Static analysis | **`0 lint findings`** across all 3 packages |
 | Wasm bundle | `dashboard.wasm` (`871 KB`, `--opt z`), **`IMPORTS: 0`**, `EXPORTS: 23` |
+| Execution profile (live 3p) | `5,970.62 ms` total (`5,944.38 ms` `network_io` · `24.85 ms` `compute` · `1.39 ms` `disk_io`) · `0` intra-run rebuilds · `8` data write commits |
 | Security audits | 2 read-only `cloudflare-security` reviews (**0 Critical, 0 High**; all findings fixed) |
 | Live Calgary v2 sample | `1,500` permits · `1,034` open leads (`CAD 601.2M`) · `347` without contractor · `0` rejected |
 
@@ -29,7 +30,8 @@ The workspace has three independent Blood packages plus a static portfolio bundl
    - **Bronze (`src/ingest.blood`):** Paginated SODA2 ingestion behind typed effect `service PermitApi` (`Curl`, `Http`, `Fixture`). Intentionally excludes `applicantname` (which mixes companies with personal names) for PII minimization.
    - **Silver (`src/silver.blood`, `src/domain.blood`):** Deduplication by `permitnum` via keyed `std.SecureMap`, text normalization, exact `CadCents` (`i64 >= 0`) and `SqFtHundredths` (`i64 >= 0`) parsing, hard quarantine for invalid rows, and **7 soft quality flags** (`symbolic_cost` for `CAD 0–100`, `missing_cost`, `9999 Online`, `9999 - Unspecified`, `missing_contractor`, `missing_sqft`, `missing_description`).
    - **Gold (`src/gold.blood`, `src/export.blood`):** Columnar aggregation (`@derive(std.SoA)`) with checked `i64` arithmetic, atomic JSON report (`schema_version: 2`, including `quality` and Top `200` `leads`), and aligned plain-text `stdout` table.
-   - **Star Schema Mart (`src/mart.blood`, `--export-mart <DIR>`):** Writes **7 deterministic JSONL files** atomically via `Fs.write_atomic` with surrogate keys assigned after sorting natural keys:
+   - **Telemetry & Lineage (`src/telemetry.blood`):** Monotonic per-stage timing via `std.time.Timer` / `std.sys.Clock` separating `network_io`, `compute`, and `disk_io`. Computes `gold_open_leads` once (`in_memory_shared`), slicing Top 200 for `report.json` and reusing the same vector for `leads_open_projects.jsonl`. Prints a 4-line plain-text `Execution Profile` to `stdout` and atomically writes `lineage_manifest.json` **last** into `--export-mart <DIR>` (`open_table_format: "none"`, `inter_run_strategy: "full_refresh_window"`, `total_write_commits` counting data model artifacts only, basename-only `artifact_file`, validated by 3-color DFS acyclicity checks).
+   - **Star Schema Mart (`src/mart.blood`, `--export-mart <DIR>`):** Writes **7 deterministic JSONL files** (zero embedded timestamps) atomically via `Fs.write_atomic` with surrogate keys assigned after sorting natural keys:
      - `fct_permits.jsonl` (grain: 1 row = 1 deduplicated permit, 5 non-null FKs)
      - `dim_geography.jsonl` (`community_code`, `community_name`)
      - `dim_permit_class.jsonl` (`permit_class`, group, mapped, type, work class, `9999` flags)
@@ -53,6 +55,21 @@ The workspace has three independent Blood packages plus a static portfolio bundl
 | **Open Construction Leads** | B2B suppliers, lenders, and subcontractors targeting active unissued projects (`> CAD 100`, non-terminal) | `1,034` projects · `CAD 601.2M` · `347` without contractor (top: `CAD 110.0M`, `63.2M`, `33.5M`) |
 | **Permitting SLA & Bottleneck Monitor** | Developers and municipal ops tracking approval speed without coercing missing dates to `0` | `232` issued permits · `10.63 d` avg lead time · `9999 Online` isolated as `n/a` |
 | **Source Data Quality Feed** | Data engineers separating hard rejections from non-fatal municipal filing quirks | `0` hard rejected · `7` soft signals (`3` symbolic costs, `317` missing cost, `645` missing contractor) |
+
+## Execution Profile & Lineage (Live v2.1 Run)
+
+| Layer | Model / Stage | I/O Class | Rows | Rebuilds / Commits | Duration |
+| :--- | :--- | :--- | ---: | :---: | ---: |
+| `bronze` | `bronze_http_fetch` (3 pages) | `network_io` | 1,500 | 0 / 0 | 5,944.38 ms |
+| `bronze` | `bronze_json_parse` | `compute` | 1,500 | 0 / 0 | 11.85 ms |
+| `silver` | `silver_validate_dedup` | `compute` | 1,500 | 0 / 0 | 6.22 ms |
+| `gold_report` | `gold_community_agg` + `permit_class` + `soft_quality` + `open_leads` | `compute` | 235 / 68 / 1,500 / 1,034 | 0 / 0 | 1.76 ms |
+| `gold_report` | `export_report_json` (`json`) | `disk_io` | 1,500 | 0 / 1 | 0.41 ms |
+| `gold_mart` | `dim_geography`, `dim_permit_class`, `dim_contractor`, `dim_property`, `dim_status` | `compute` | 235 / 93 / 319 / 1,432 / 12 | 0 / 0 | 3.02 ms |
+| `gold_mart` | `fct_permits` | `compute` | 1,500 | 0 / 0 | 2.00 ms |
+| `gold_mart` | 7 JSONL writers (`write_dim_*`, `write_fct_permits`, `write_leads_open_projects`) | `disk_io` | 7 files | 0 / 7 | 0.98 ms |
+
+`total_write_commits = 8` counts **data model artifacts only** (`report.json` + 7 `.jsonl`), excluding `lineage_manifest.json`. See [ADR 0008](docs/adr/0008-execution-telemetry-dag-lineage-and-materialization.md) for the `full_refresh_window` vs. incremental trade-off, Iceberg/Delta commit comparison, and downstream probabilistic Entity Resolution (Splink/DuckDB).
 
 ## Source Boundaries & PII Governance
 
@@ -110,6 +127,6 @@ Open `http://127.0.0.1:8787` (English default; use **`EN | PT`** in the toolbar 
 
 - [DESIGN.md](DESIGN.md) — light-theme design system, Calgary Civic Blue (`#0369A1`), typography weights, and responsive breakpoints.
 - [PLAN.md](PLAN.md) — initial milestone execution plan.
-- [docs/adr/INDEX.md](docs/adr/INDEX.md) — Architecture Decision Records (`0001`–`0007`).
+- [docs/adr/INDEX.md](docs/adr/INDEX.md) — Architecture Decision Records (`0001`–`0008`).
 - [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) — trust boundaries, STRIDE mitigations, PII governance, and verification tests.
 - [LICENSE](LICENSE) — MIT License.

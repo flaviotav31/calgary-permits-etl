@@ -169,21 +169,31 @@ pub layer PermitApi.Http: PermitApi needs { http.Client } {
 pub struct FetchResult {
     pub rows: Vec<RawPermit>,
     pub pages_fetched: u64,
+    pub fetch_duration_us: u64 = 0,
+    pub parse_duration_us: u64 = 0,
 }
 
 /// Fetches up to `cfg.pages` pages from `PermitApi`, stopping early on any short page.
-pub fn fetch_all_permits(cfg: RunConfig) -> FetchResult needs { PermitApi } fails { IngestError } {
+pub fn fetch_all_permits(cfg: RunConfig) -> FetchResult needs { PermitApi, std.sys.Clock } fails { IngestError } {
     let limit_val: u64 = cfg.limit
     let max_pages: u64 = cfg.pages
     let rows: Vec<RawPermit> = []
     let pages_fetched: u64 = 0
+    let fetch_ns: u64 = 0
+    let parse_ns: u64 = 0
     for page in 0..max_pages {
         let offset = page * limit_val
         let url = build_page_url(cfg.base_url, cfg.since, cfg.limit, offset)
+        let t_fetch = std.time.Timer.start()
         let body = PermitApi.fetch_page(url)?
+        fetch_ns += t_fetch.elapsed_ns()
+
+        let t_parse = std.time.Timer.start()
         let page_rows: Vec<RawPermit> = std.json.decode<Vec<RawPermit>>(body) catch {
             b => fail .InvalidJson { page: page + 1, detail: truncate_preview(b.format(), ERROR_PREVIEW_MAX_BYTES) },
         }
+        parse_ns += t_parse.elapsed_ns()
+
         let got = page_rows.len()
         pages_fetched += 1
         for r in move page_rows {
@@ -193,5 +203,10 @@ pub fn fetch_all_permits(cfg: RunConfig) -> FetchResult needs { PermitApi } fail
             break
         }
     }
-    FetchResult { rows, pages_fetched }
+    FetchResult {
+        rows,
+        pages_fetched,
+        fetch_duration_us: fetch_ns / 1_000,
+        parse_duration_us: parse_ns / 1_000,
+    }
 }
